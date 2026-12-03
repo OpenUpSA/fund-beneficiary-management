@@ -24,6 +24,7 @@ yarn normalize-period-dates # One-off: move legacy funding/schedule dates to UTC
 yarn link-primary-forms # Group existing forms under their primary forms (dry run by default)
 yarn plan-reports       # Plan existing forms' reports from the current settings (dry run by default)
 yarn refresh-titles     # Give existing forms their automatic title: template name + period (dry run by default)
+yarn check-form-dates   # Read-only: list overlapping applications, odd, short or reversed dates, ungrouped forms, planned reports outside their form (--csv <file> to save)
 yarn test             # Run the script-based tests in scripts/tests/
 ```
 

@@ -2,7 +2,7 @@
   "title": "Grant Funding Application",
   "sections": [
     {
-      "title": "Results Achieved ({{year}})",
+      "title": "Results Achieved ({{previous_year}})",
       "fields": [
         {
           "name": "progress_9_months",
@@ -41,14 +41,14 @@
         {
           "name": "income_9_months",
           "type": "currency",
-          "label": "What is the organisation’s income for the last {{period_months_words}} months? ({{start_month_short}} to {{end_month_short}} {{year}})",
+          "label": "What is the organisation’s income for the last {{period_months_words}} months? ({{start_month_short}} to {{end_month_short}} {{previous_year}})",
           "required": true,
           "placeholder": "R 0.00"
         },
         {
           "name": "expenditure_9_months",
           "type": "currency",
-          "label": "What is the organisation’s expenditure for the last {{period_months_words}} months? ({{start_month_short}} to {{end_month_short}} {{year}})",
+          "label": "What is the organisation’s expenditure for the last {{period_months_words}} months? ({{start_month_short}} to {{end_month_short}} {{previous_year}})",
           "required": true,
           "placeholder": "R 0.00"
         }
