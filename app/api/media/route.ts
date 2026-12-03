@@ -5,6 +5,7 @@ import { getServerSession } from "next-auth"
 import { NEXT_AUTH_OPTIONS } from "@/lib/auth"
 import { MediaType } from "@prisma/client"
 import { permissions } from "@/lib/permissions"
+import { MEDIA_UPLOAD_MIME_TYPES, formUploadFileError, hasFormUploadSignature } from "@/lib/form-upload"
 
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
@@ -129,7 +130,14 @@ export async function POST(req: NextRequest) {
   }
 
   const form = await req.formData()
-  const file = form.get("file") as File
+  const file = form.get("file")
+  if (!file || typeof file === "string") {
+    return NextResponse.json({ error: "A file is required" }, { status: 400 })
+  }
+  const fileError = formUploadFileError(file, MEDIA_UPLOAD_MIME_TYPES)
+  if (fileError) {
+    return NextResponse.json({ error: fileError }, { status: 400 })
+  }
 
   const title = form.get("title") as string
   const description = form.get("description") as string
@@ -194,6 +202,9 @@ export async function POST(req: NextRequest) {
 
   // Upload file to ImageKit
   const fileBuffer = Buffer.from(await file.arrayBuffer())
+  if (!hasFormUploadSignature(fileBuffer, file.name)) {
+    return NextResponse.json({ error: `${file.name}: file contents do not match its type.` }, { status: 400 })
+  }
   const fileBase64 = fileBuffer.toString("base64")
   const fileName = file.name
 

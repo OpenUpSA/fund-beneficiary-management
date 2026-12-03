@@ -139,6 +139,14 @@ async function main() {
     assert.equal(refused.creates.length, 0, `${label} must not be saved`)
   }
 
+  // The media library takes images only
+  const { MEDIA_UPLOAD_MIME_TYPES } = formUpload
+  assert.equal(formUploadFileError({ name: "photo.webp", size: 10, type: "image/webp" }, MEDIA_UPLOAD_MIME_TYPES), undefined)
+  assert.equal(formUploadFileError({ name: "photo.JPG", size: 10, type: "image/jpeg" }, MEDIA_UPLOAD_MIME_TYPES), undefined)
+  for (const name of ["report.pdf", "register.docx", "logo.svg", "page.html"]) {
+    assert.ok(formUploadFileError({ name, size: 10, type: "" }, MEDIA_UPLOAD_MIME_TYPES), `${name} is not a media file`)
+  }
+
   console.log("form-upload tests passed")
 }
 
