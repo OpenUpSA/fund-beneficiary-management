@@ -1,10 +1,14 @@
 import prisma from "@/db"
+import { normalizeToUtcDay } from "@/lib/form-period-dates"
 
 // Grouping forms under a primary form (e.g. an LDA's Grant Funding Application
 // for a year). Where a form sits comes from its template's *category*, never a
 // template version, so next year's template needs no re-wiring: a form of a
 // SECONDARY category goes under the LDA's primary form of the parent category
-// whose funding period contains the form's start date.
+// whose funding period contains the form's start date. A report goes under the
+// form it was created for; a report made by hand (no such form) goes, by its
+// start date, under the primary form its report category is attached to
+// (directly, or through a secondary category under it).
 
 // A rejected primary doesn't hold a period: the LDA can apply again for it
 const INACTIVE_PRIMARY_STATUSES = ["Rejected"]
@@ -14,26 +18,62 @@ const CATEGORY = { select: { id: true, role: true, parentCategoryId: true } } as
 type CategoryInfo = { id: number; role: string; parentCategoryId: number | null } | null
 const isPrimary = (category: CategoryInfo) => category?.role === "PRIMARY"
 
-const primaryFormsWhere = (ldaId: number, categoryId: number) => ({
+const primaryFormsWhere = (ldaId: number, categoryId: number | number[]) => ({
   localDevelopmentAgencyId: ldaId,
-  formTemplate: { formCategoryId: categoryId, category: { role: "PRIMARY" as const } },
+  formTemplate: {
+    formCategoryId: Array.isArray(categoryId) ? { in: categoryId } : categoryId,
+    category: { role: "PRIMARY" as const },
+  },
   formStatus: { label: { notIn: INACTIVE_PRIMARY_STATUSES } },
 })
 
-/** The LDA's primary form of the category whose funding period contains `date`. */
-export async function findPrimaryForm(ldaId: number, categoryId: number, date: Date): Promise<number | null> {
-  const primary = await prisma.localDevelopmentAgencyForm.findFirst({
-    where: { ...primaryFormsWhere(ldaId, categoryId), fundingStart: { lte: date }, fundingEnd: { gte: date } },
-    select: { id: true },
-    orderBy: { fundingStart: "desc" },
+type Period = { fundingStart: Date; fundingEnd: Date }
+const DAY_MS = 24 * 60 * 60 * 1000
+/** Whether a day falls in a form's period. Compares days, so older dates saved with a time still count for the day they meant. */
+const covers = (period: Period, date: Date) => {
+  const day = normalizeToUtcDay(date).date
+  return normalizeToUtcDay(period.fundingStart).date <= day && day <= normalizeToUtcDay(period.fundingEnd).date
+}
+/** A date that far either side is still worth checking with `covers` */
+const around = (date: Date) => ({ before: new Date(date.getTime() - 2 * DAY_MS), after: new Date(date.getTime() + 2 * DAY_MS) })
+
+type ParentCategory = { id: number; role: string; parentCategoryId: number | null }
+/** The primary category a report attached to this category belongs under. */
+const primaryCategoryOf = (parent: ParentCategory) =>
+  parent.role === "PRIMARY" ? parent.id : parent.role === "SECONDARY" ? parent.parentCategoryId : null
+
+/** Every report link, with where it's attached (a small table). */
+const reportLinks = () =>
+  prisma.reportRule.findMany({ select: { reportCategoryId: true, parentCategory: CATEGORY } })
+
+/** The primary categories a report category is attached to, directly or through a secondary category. */
+function primaryCategoriesOf(reportCategoryId: number, links: Awaited<ReturnType<typeof reportLinks>>): number[] {
+  const ids = links
+    .filter((l) => l.reportCategoryId === reportCategoryId)
+    .map((l) => primaryCategoryOf(l.parentCategory))
+    .filter((id): id is number => id !== null)
+  return [...new Set(ids)]
+}
+
+/** The LDA's primary form of the category (or one of the categories) whose funding period contains `date`. */
+export async function findPrimaryForm(ldaId: number, categoryId: number | number[], date: Date): Promise<number | null> {
+  if (Array.isArray(categoryId) && categoryId.length === 0) return null
+  const { before, after } = around(date)
+  const primaries = await prisma.localDevelopmentAgencyForm.findMany({
+    where: { ...primaryFormsWhere(ldaId, categoryId), fundingStart: { lte: after }, fundingEnd: { gte: before } },
+    select: { id: true, fundingStart: true, fundingEnd: true },
   })
-  return primary?.id ?? null
+  // The one that started last, if they overlap
+  return primaries
+    .sort((a, b) => b.fundingStart.getTime() - a.fundingStart.getTime())
+    .find((p) => covers(p, date))?.id ?? null
 }
 
 /**
  * Set a form's primary form. A linked form (e.g. DFT Report) follows its parent;
  * a form of a SECONDARY category is matched by its parent category and its start
- * date. Returns the primary form id, if any.
+ * date; a report made by hand by the primary categories its report category is
+ * attached to and its start date. Returns the primary form id, if any.
  */
 export async function assignPrimaryForm(formId: number): Promise<number | null> {
   const form = await prisma.localDevelopmentAgencyForm.findUnique({
@@ -56,6 +96,9 @@ export async function assignPrimaryForm(formId: number): Promise<number | null> 
     primaryFormId = isPrimary(form.linkedForm.formTemplate.category) ? form.linkedForm.id : form.linkedForm.primaryFormId
   } else if (category?.role === "SECONDARY" && category.parentCategoryId) {
     primaryFormId = await findPrimaryForm(form.localDevelopmentAgencyId, category.parentCategoryId, form.fundingStart)
+  } else if (category?.role === "REPORT") {
+    const primaryCategories = primaryCategoriesOf(category.id, await reportLinks())
+    primaryFormId = await findPrimaryForm(form.localDevelopmentAgencyId, primaryCategories, form.fundingStart)
   }
 
   if (primaryFormId !== form.primaryFormId) {
@@ -90,17 +133,24 @@ export async function attachSecondaryForms(primaryFormId: number): Promise<void>
   })
   for (const { id } of grouped) await assignPrimaryForm(id)
 
-  const attached = await prisma.localDevelopmentAgencyForm.findMany({
-    where: {
-      localDevelopmentAgencyId: primary.localDevelopmentAgencyId,
-      primaryFormId: null,
-      linkedFormId: null,
-      formTemplate: { category: { role: "SECONDARY", parentCategoryId: category.id } },
-      fundingStart: { gte: primary.fundingStart, lte: primary.fundingEnd },
-    },
-    select: { id: true },
+  const ungroupedInPeriod = {
+    localDevelopmentAgencyId: primary.localDevelopmentAgencyId,
+    primaryFormId: null,
+    linkedFormId: null,
+    fundingStart: { gte: around(primary.fundingStart).before, lte: around(primary.fundingEnd).after },
+  }
+  const secondaries = await prisma.localDevelopmentAgencyForm.findMany({
+    where: { ...ungroupedInPeriod, formTemplate: { category: { role: "SECONDARY", parentCategoryId: category.id } } },
+    select: { id: true, fundingStart: true },
   })
-  const attachedIds = attached.map((f) => f.id)
+  // Reports made by hand whose kind is attached under this primary's category
+  const links = await reportLinks()
+  const reportCategoryIds = [...new Set(links.filter((l) => primaryCategoryOf(l.parentCategory) === category.id).map((l) => l.reportCategoryId))]
+  const reports = reportCategoryIds.length === 0 ? [] : await prisma.localDevelopmentAgencyForm.findMany({
+    where: { ...ungroupedInPeriod, formTemplate: { formCategoryId: { in: reportCategoryIds } } },
+    select: { id: true, fundingStart: true },
+  })
+  const attachedIds = [...secondaries, ...reports].filter((f) => covers(primary, f.fundingStart)).map((f) => f.id)
   if (attachedIds.length > 0) {
     await prisma.localDevelopmentAgencyForm.updateMany({ where: { id: { in: attachedIds } }, data: { primaryFormId } })
   }
@@ -150,6 +200,7 @@ export async function planRegroup(): Promise<RegroupChange[]> {
   })
   type Row = (typeof forms)[number]
   const byId = new Map(forms.map((f) => [f.id, f]))
+  const links = await reportLinks()
   const primaries = forms
     .filter((f) => isPrimary(f.formTemplate.category) && !INACTIVE_PRIMARY_STATUSES.includes(f.formStatus.label))
     .sort((a, b) => b.fundingStart.getTime() - a.fundingStart.getTime())
@@ -165,12 +216,13 @@ export async function planRegroup(): Promise<RegroupChange[]> {
       target = null
     } else if (parent && depth < 10) {
       target = isPrimary(parent.formTemplate.category) ? parent.id : resolve(parent, depth + 1)
-    } else if (category?.role === "SECONDARY" && category.parentCategoryId) {
+    } else if ((category?.role === "SECONDARY" && category.parentCategoryId) || category?.role === "REPORT") {
+      // A secondary under its parent category's primary; a report made by hand under the primary its kind is attached to
+      const primaryCategories = category.role === "REPORT" ? primaryCategoriesOf(category.id, links) : [category.parentCategoryId!]
       const primary = primaries.find((p) =>
         p.localDevelopmentAgencyId === form.localDevelopmentAgencyId &&
-        p.formTemplate.category?.id === category.parentCategoryId &&
-        p.fundingStart <= form.fundingStart &&
-        p.fundingEnd >= form.fundingStart
+        p.formTemplate.category !== null && primaryCategories.includes(p.formTemplate.category.id) &&
+        covers(p, form.fundingStart)
       )
       target = primary?.id ?? null
     }

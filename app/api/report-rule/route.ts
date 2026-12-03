@@ -3,7 +3,10 @@ import prisma from "@/db"
 import { getServerSession } from "next-auth"
 import { NEXT_AUTH_OPTIONS } from "@/lib/auth"
 import { permissions } from "@/lib/permissions"
-import { replanForms, reportLinkInputError } from "@/lib/report-rules"
+import { adoptMovedReports, replanForms, reportLinkInputError } from "@/lib/report-rules"
+import { applyRegroup, planRegroup } from "@/lib/primary-form"
+import { refreshTitles } from "@/lib/form-title"
+import { revalidateTag } from "next/cache"
 
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
@@ -38,7 +41,13 @@ export async function POST(req: NextRequest) {
     const link = await prisma.reportRule.create({
       data: { parentCategoryId: data.parentCategoryId, reportCategoryId: data.reportCategoryId },
     })
+    // Reports of this kind already made by hand now belong under a grant, and take the place of planned ones
+    const moves = await planRegroup()
+    await applyRegroup(moves)
     const replanned = await replanForms({ formTemplate: { formCategoryId: link.parentCategoryId } }, new Date())
+    await adoptMovedReports(moves)
+    await refreshTitles(moves.map((m) => m.id))
+    revalidateTag("lda-forms:list")
     return NextResponse.json({ ...link, replanned })
   } catch (error) {
     console.error("Failed to attach report:", error)

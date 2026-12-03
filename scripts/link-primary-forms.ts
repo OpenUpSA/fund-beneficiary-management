@@ -10,12 +10,18 @@
  *   yarn link-primary-forms            # dry run, prints every move
  *   yarn link-primary-forms --commit   # apply in one transaction
  *
+ * Reports made by hand (not created from a plan) go under the primary form their
+ * report category is attached to, by date. With --commit, each one is then
+ * matched to the planned report of its kind and period, so the daily job won't
+ * create a second one (lib/report-rules.ts, adoptReports).
+ *
  * Also lists LDAs with overlapping primary forms of the same category. The app
  * blocks new overlaps, but older data may have them; a form in the overlap goes
  * under the primary that started most recently. Fix those dates by hand.
  */
 import prisma from "../db"
 import { applyRegroup, planRegroup } from "../lib/primary-form"
+import { adoptReports } from "../lib/report-rules"
 
 const commit = process.argv.includes("--commit")
 const day = (date: Date) => date.toISOString().slice(0, 10)
@@ -67,6 +73,19 @@ async function main() {
   }
   await applyRegroup(changes)
   console.log(`\nApplied ${changes.length} update(s).`)
+
+  // Reports made by hand now under a primary take the place of its matching planned reports
+  const primaries = await prisma.localDevelopmentAgencyForm.findMany({
+    where: { formTemplate: { category: { role: "PRIMARY" } } },
+    select: { id: true, title: true },
+  })
+  let matched = 0
+  for (const primary of primaries) {
+    const count = await adoptReports(primary.id)
+    if (count > 0) console.log(`  #${primary.id} "${primary.title}": ${count} report(s) made by hand matched to planned reports`)
+    matched += count
+  }
+  console.log(`Matched ${matched} report(s) made by hand to planned reports.`)
 }
 
 main()

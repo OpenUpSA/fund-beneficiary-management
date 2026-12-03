@@ -5,7 +5,7 @@ import { getServerSession } from "next-auth"
 import { NEXT_AUTH_OPTIONS } from "@/lib/auth"
 import { permissions } from "@/lib/permissions"
 import { applyRegroup, planRegroup } from "@/lib/primary-form"
-import { replanForms } from "@/lib/report-rules"
+import { adoptMovedReports, replanForms } from "@/lib/report-rules"
 import { refreshTitles } from "@/lib/form-title"
 import { formCategoryIdError, templateTypeForCategory } from "@/lib/form-category"
 import { Prisma } from "@prisma/client"
@@ -88,6 +88,7 @@ export async function PUT(req: NextRequest, { params }: { params: { form_templat
       const moves = await planRegroup()
       await applyRegroup(moves)
       await replanForms({ formTemplateId: id }, new Date())
+      await adoptMovedReports(moves)
       await refreshTitles(moves.map((m) => m.id))
     }
     revalidateTag('form-templates:list')
