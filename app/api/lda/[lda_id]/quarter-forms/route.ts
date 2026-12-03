@@ -3,6 +3,8 @@ import prisma from "@/db"
 import { getServerSession } from "next-auth"
 import { NEXT_AUTH_OPTIONS } from "@/lib/auth"
 import { canReadForm } from "@/lib/permissions"
+import { normalizeToUtcDay } from "@/lib/form-period-dates"
+import { frisClaimKey } from "@/lib/fris-category"
 
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
@@ -27,7 +29,11 @@ export async function GET(
     const quarterStart = searchParams.get("quarterStart")
     const quarterEnd = searchParams.get("quarterEnd")
     const templateNames = searchParams.get("templateNames")?.split(",").filter(Boolean) || []
-    const formCategories = searchParams.get("formCategories")?.split(",").filter(Boolean) || []
+    let formCategories = searchParams.get("formCategories")?.split(",").filter(Boolean) || []
+    if (formCategories.includes("fris_claim")) {
+      const frisKey = await frisClaimKey()
+      formCategories = formCategories.map((key) => (key === "fris_claim" ? frisKey : key))
+    }
 
     if (!quarterStart || !quarterEnd) {
       return NextResponse.json(
@@ -36,8 +42,8 @@ export async function GET(
       )
     }
 
-    const startDate = new Date(quarterStart)
-    const endDate = new Date(quarterEnd)
+    const startDate = normalizeToUtcDay(new Date(quarterStart)).date
+    const endDate = normalizeToUtcDay(new Date(quarterEnd)).date
 
     // Get the Approved status
     const approvedStatus = await prisma.formStatus.findFirst({
@@ -98,7 +104,8 @@ export async function GET(
       const formData = form.formData as Record<string, unknown> | null
       if (!formData?.activity_date) return false
 
-      const activityDate = new Date(formData.activity_date as string)
+      // Compare days: dates are often saved as local midnight (22:00 UTC the evening before)
+      const activityDate = normalizeToUtcDay(new Date(formData.activity_date as string)).date
       return activityDate >= startDate && activityDate <= endDate
     })
 
