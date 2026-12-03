@@ -51,16 +51,18 @@ async function request(options: {
   linked?: Record<string, unknown> | null
   canApprove?: boolean
   canView?: boolean
-  failSave?: boolean
+  /** Answers autosaved after approval was validated but before it's stored */
+  autosave?: Record<string, unknown>
+  failAt?: "merge" | "update" | "commit"
   status?: string
   body?: Record<string, unknown>
 } = {}) {
   const saved = options.saved ?? reportData
-  const record = {
+  let record = {
     id: 1,
     localDevelopmentAgencyId: 1,
     formTemplateId: 1,
-    formData: { ...saved },
+    formData: { ...saved } as Record<string, unknown>,
     formTemplate: {
       form: template,
       approveRoles: [],
@@ -81,24 +83,70 @@ async function request(options: {
   const sequence: string[] = []
   const reportCalls: number[] = []
   let prefillReads = 0
-  const db = { default: {
+  const fail = (step: typeof options.failAt) => {
+    if (options.failAt === step) throw new Error("Database unavailable")
+  }
+  const client = {
+    // Applies the jsonb merge the way PostgreSQL would: the right-hand operand wins
+    $executeRaw: async (sql: TemplateStringsArray, ...values: unknown[]) => {
+      fail("merge")
+      const query = sql.join("?").replace(/\s+/g, " ").trim()
+      assert.match(query, /^UPDATE "LocalDevelopmentAgencyForm" SET /)
+      assert.match(query, / WHERE id = \?$/)
+      assert.equal(values.length, 2, "Only the prefills and the form ID are parameters")
+      assert.equal(values[1], record.id)
+      const merged = JSON.parse(values[0] as string)
+      const stored = `COALESCE("formData", '{}'::jsonb)`
+      if (query.includes(`"formData" = ?::jsonb || ${stored}`)) {
+        record.formData = { ...merged, ...record.formData }
+      } else if (query.includes(`"formData" = ${stored} || ?::jsonb`)) {
+        record.formData = { ...record.formData, ...merged }
+      } else {
+        assert.fail(`Unexpected merge: ${query}`)
+      }
+      sequence.push("merged")
+      return 1
+    },
     localDevelopmentAgencyForm: {
+      // Reads are snapshots: later writes must not show up in an earlier read
       findUnique: async (args: { include?: unknown }) => {
         if (args.include) prefillReads++
-        return record
+        return structuredClone(record)
       },
       update: async ({ data }: { data: UpdateData }) => {
-        if (options.failSave) throw new Error("Database unavailable")
+        fail("update")
         updates.push(data)
         Object.assign(record, data)
         if (data.formStatusId) {
           record.formStatus = { id: data.formStatusId, label: options.submit ? "UnderReview" : options.status ?? "Approved" }
         }
         sequence.push("saved")
-        return record
+        return structuredClone(record)
       },
     },
-    formStatus: { findFirst: async () => ({ id: options.submit ? 2 : 3 }) },
+    formStatus: {
+      // Looked up after validation, so this is where a concurrent autosave lands
+      findFirst: async () => {
+        Object.assign(record.formData, options.autosave)
+        return { id: options.submit ? 2 : 3 }
+      },
+    },
+  }
+  const db = { default: {
+    ...client,
+    $transaction: async (run: (tx: typeof client) => Promise<unknown>) => {
+      const before = structuredClone(record)
+      try {
+        const result = await run(client)
+        fail("commit")
+        sequence.push("committed")
+        return result
+      } catch (error) {
+        record = before
+        sequence.push("rolled back")
+        throw error
+      }
+    },
   } }
   const dependencies: Record<string, unknown> = {
     "@/db": db,
@@ -146,18 +194,31 @@ async function request(options: {
   }, { params: { lda_form_id: "1" } })
   // Let the asynchronous approval event finish before checking its effects.
   await new Promise(resolve => setImmediate(resolve))
-  return { response, body: await response.json(), updates, sequence, prefillReads, reportCalls }
+  return { response, body: await response.json(), updates, sequence, prefillReads, reportCalls, stored: JSON.parse(JSON.stringify(record)) as typeof record }
 }
 
 async function main() {
   const approved = await request()
   assert.equal(approved.response.status, 200)
   assert.deepEqual(approved.body.formData, { ...reportData, ...applicationData })
-  assert.deepEqual(JSON.parse(JSON.stringify(approved.updates[0].formData)), approved.body.formData)
+  assert.deepEqual(approved.stored.formData, { ...reportData, ...applicationData })
+  assert.equal(approved.updates[0].formData, undefined, "Approval must not replace all answers with an earlier snapshot")
   assert.equal(approved.updates[0].formStatusId, 3)
   assert.ok(Number.isFinite(Date.parse(approved.updates[0].approved!.toISOString())))
   assert.equal(approved.updates[0].approvedById, 1, "The approver is recorded")
-  assert.deepEqual(approved.sequence, ["saved", "event"])
+  assert.deepEqual(approved.sequence, ["merged", "saved", "committed", "event"])
+
+  // An autosave landing between validation and persistence must survive approval
+  const autosave = {
+    activity_impact: "Newer answer",
+    activity_name: "Name typed during approval",
+    extra_notes: "Added during approval",
+  }
+  const concurrent = await request({ autosave })
+  assert.equal(concurrent.response.status, 200)
+  assert.deepEqual(concurrent.stored.formData, { ...reportData, ...applicationData, ...autosave })
+  assert.deepEqual(concurrent.body.formData, concurrent.stored.formData, "The response shows the stored answers")
+  assert.equal(concurrent.stored.formStatus?.label, "Approved")
 
   const preserved = await request({ saved: { ...reportData, activity_name: "Saved name" } })
   assert.equal(preserved.response.status, 200)
@@ -166,6 +227,7 @@ async function main() {
   const alreadySaved = await request({ saved: { ...reportData, ...applicationData } })
   assert.equal(alreadySaved.response.status, 200)
   assert.equal(alreadySaved.updates[0].formData, undefined, "Do not rewrite answers without new prefills")
+  assert.deepEqual(alreadySaved.sequence, ["saved", "event"])
 
   const missingSource = await request({ linked: null })
   assert.equal(missingSource.response.status, 400)
@@ -194,9 +256,14 @@ async function main() {
     assert.deepEqual(denied.sequence, [])
   }
 
-  const failed = await request({ failSave: true })
-  assert.equal(failed.response.status, 500)
-  assert.deepEqual(failed.sequence, [])
+  for (const failAt of ["merge", "update", "commit"] as const) {
+    const failed = await request({ failAt, autosave: { extra_notes: "Kept" } })
+    assert.equal(failed.response.status, 500)
+    assert.equal(failed.sequence[failed.sequence.length - 1], "rolled back", `No approval event when the ${failAt} fails`)
+    assert.deepEqual(failed.stored.formData, { ...reportData, extra_notes: "Kept" }, `Prefills roll back when the ${failAt} fails`)
+    assert.equal(failed.stored.formStatus, undefined)
+    assert.deepEqual(failed.reportCalls, [])
+  }
 
   const rejected = await request({ status: "Rejected" })
   assert.equal(rejected.response.status, 200)

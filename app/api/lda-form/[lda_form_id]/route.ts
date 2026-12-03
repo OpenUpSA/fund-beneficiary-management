@@ -289,13 +289,8 @@ export async function PATCH(req: NextRequest, { params }: { params: { lda_form_i
       approved?: Date | null;
       approvedById?: number | null;
       submitted?: Date | null;
-      formData?: Prisma.InputJsonObject;
     } = {};
 
-    if (Object.keys(approvalPrefills).length > 0) {
-      updateData.formData = formDataForValidation as Prisma.InputJsonObject;
-    }
-    
     // Process form status (needs to map from label to ID)
     if (data.formStatusLabel) {
       // Find the form status ID by label
@@ -357,7 +352,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { lda_form_i
     }
 
     // Update the record
-    const updatedRecord = await prisma.localDevelopmentAgencyForm.update({
+    const saveForm = (db: Prisma.TransactionClient) => db.localDevelopmentAgencyForm.update({
       where: { id: ldaFormId },
       data: updateData,
       select: {
@@ -378,6 +373,20 @@ export async function PATCH(req: NextRequest, { params }: { params: { lda_form_i
         }
       }
     });
+
+    // Save the prefills and the approval together. Prefills only fill in missing
+    // keys (the right-hand side of || wins), so answers autosaved since the form
+    // was read above are kept.
+    const updatedRecord = Object.keys(approvalPrefills).length > 0
+      ? await prisma.$transaction(async (tx) => {
+          await tx.$executeRaw`
+            UPDATE "LocalDevelopmentAgencyForm"
+            SET "formData" = ${JSON.stringify(approvalPrefills)}::jsonb || COALESCE("formData", '{}'::jsonb)
+            WHERE id = ${ldaFormId}
+          `;
+          return saveForm(tx);
+        })
+      : await saveForm(prisma);
 
     // Only dispatch approval events after the status and prefills are saved.
     if (data.formStatusLabel === "Approved") {
