@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import { AMOUNT_FORMAT_ERROR, parseAmount } from "@/lib/currency"
 import prisma from "@/db"
 import { Prisma } from "@prisma/client"
 
@@ -317,9 +318,11 @@ export async function PATCH(req: NextRequest, { params }: { params: { lda_form_i
     
     // Process other fields
     if (data.amount !== undefined) {
-      // Clean amount string and convert to number
-      const amountStr = data.amount.toString().replace(/[^0-9.]/g, '');
-      updateData.amount = parseFloat(amountStr);
+      const amount = parseAmount(data.amount);
+      if (amount === null) {
+        return NextResponse.json({ error: AMOUNT_FORMAT_ERROR }, { status: 400 });
+      }
+      updateData.amount = amount;
     }
     
     if (data.fundingStart) {

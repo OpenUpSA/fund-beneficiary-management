@@ -31,6 +31,7 @@ async function request(canApprove = true, failSave = false) {
     "@/lib/form-validation/validate-submission": {},
     "@/lib/lda-form-prefill": {},
     "@/lib/template-placeholders": {},
+    "@/lib/currency": { parseAmount: Number },
     // Date edits are not status changes: reports must be left alone
     // Date edits re-plan the form's reports but aren't status changes
     "@/lib/report-rules": {

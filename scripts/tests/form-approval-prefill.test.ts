@@ -168,6 +168,7 @@ async function request(options: {
       },
     },
     "@/lib/template-placeholders": {},
+    "@/lib/currency": { parseAmount: Number },
   }
   dependencies["@/lib/lda-form-prefill"] = loadModule("lib/lda-form-prefill.ts", dependencies)
   dependencies["@/lib/number-input"] = loadModule("lib/number-input.ts", dependencies)
