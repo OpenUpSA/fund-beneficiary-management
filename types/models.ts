@@ -30,6 +30,9 @@ export type UserWithLDAsBasic = Prisma.UserGetPayload<{
   }
 }>
 
+// The Users page list: as above, plus password status (admins only)
+export type UserListItem = UserWithLDAsBasic & import('@/lib/password-status').PasswordStatus
+
 // All LDAs a user is linked to: the one they belong to as a member plus any
 // they are programme officer of (deduped, membership first).
 export function userLinkedLDAs(user: {

@@ -2,7 +2,7 @@ import { getTranslations } from "next-intl/server"
 import { BreadcrumbNav } from "@/components/ui/breadcrumb-nav"
 
 import { fetchUsers, fetchLocalDevelopmentAgencies } from "@/lib/data"
-import { UserWithLDAsBasic } from "@/types/models"
+import { UserListItem } from "@/types/models"
 import { FormDialog } from "@/components/users/form"
 import { FilteredUsers } from "@/components/users/filtered"
 import { revalidateTag } from "next/cache"
@@ -40,7 +40,8 @@ export default function Page() {
     redirect(LDA_TERMINOLOGY.dashboardPath)
   }
   
-  const users: UserWithLDAsBasic[] = use(fetchUsers())
+  // Admins get each user's password status with the list (see /api/user)
+  const users = use(fetchUsers()) as UserListItem[]
   const ldas = use(fetchLocalDevelopmentAgencies())
 
   const dataChanged = async () => {
