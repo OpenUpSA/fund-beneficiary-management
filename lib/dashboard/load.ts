@@ -4,6 +4,7 @@ import { ldaWhere, type DashboardFilters } from "./filters"
 import type { DashboardForm, ProvinceRef } from "./forms-shared"
 import type { DashboardLda } from "./programme-officers"
 import { caseTypesFromTemplate } from "./narrative-data"
+import { narrativeFields, type TemplateField } from "./tabs"
 
 export async function loadProvinces(): Promise<ProvinceRef[]> {
   return prisma.province.findMany({ orderBy: { id: "asc" }, select: { code: true, name: true, shortCode: true } })
@@ -83,6 +84,15 @@ export async function categoryCounts(): Promise<Record<string, number>> {
     if (key) counts[key] = (counts[key] ?? 0) + t._count.localDevelopmentAgencyForms
   }
   return counts
+}
+
+/** Questions of the Narrative Report templates that have forms, for deciding which tabs show. */
+export async function narrativeTemplateFields(): Promise<TemplateField[]> {
+  const templates = await prisma.formTemplate.findMany({
+    where: { category: { key: "narrative_report" }, localDevelopmentAgencyForms: { some: {} } },
+    select: { form: true },
+  })
+  return templates.flatMap((t) => narrativeFields(t.form))
 }
 
 /** Years the Year filter offers: from the oldest form to next year. */

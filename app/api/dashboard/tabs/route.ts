@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/db"
 import { dashboardAccessError } from "@/lib/dashboard/access"
-import { categoryCounts, loadCaseTypes, loadProvinces, yearRange } from "@/lib/dashboard/load"
+import { categoryCounts, loadCaseTypes, loadProvinces, narrativeTemplateFields, yearRange } from "@/lib/dashboard/load"
 import { availableTabs } from "@/lib/dashboard/tabs"
 
 // Which optional tabs to show, and the choices for each filter
@@ -9,8 +9,9 @@ export async function GET() {
   const denied = await dashboardAccessError()
   if (denied) return denied
   try {
-    const [counts, provinces, stages, focusAreas, years, caseTypes] = await Promise.all([
+    const [counts, narrative, provinces, stages, focusAreas, years, caseTypes] = await Promise.all([
       categoryCounts(),
+      narrativeTemplateFields(),
       loadProvinces(),
       prisma.developmentStage.findMany({ orderBy: { label: "asc" }, select: { id: true, label: true } }),
       prisma.focusArea.findMany({ orderBy: { label: "asc" }, select: { id: true, label: true } }),
@@ -18,7 +19,7 @@ export async function GET() {
       loadCaseTypes(),
     ])
     return NextResponse.json({
-      tabs: availableTabs(counts),
+      tabs: availableTabs(counts, narrative),
       options: {
         years,
         provinces: provinces.map((p) => ({ id: p.code, label: p.name })),

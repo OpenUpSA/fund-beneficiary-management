@@ -5,7 +5,7 @@ import { formDate, type DashboardForm } from "../../lib/dashboard/forms-shared"
 import { reportingStats } from "../../lib/dashboard/reporting"
 import { reviewStats } from "../../lib/dashboard/review"
 import { programmeOfficerStats } from "../../lib/dashboard/programme-officers"
-import { availableTabs } from "../../lib/dashboard/tabs"
+import { availableTabs, narrativeFields } from "../../lib/dashboard/tabs"
 
 const d = (s: string) => new Date(s)
 
@@ -91,7 +91,23 @@ assert.deepEqual(po.officers.map(o => [o.name, o.ldas, o.active, o.awaiting, o.r
 ])
 
 // --- Which optional tabs show ------------------------------------------------
-assert.deepEqual(availableTabs({ narrative_report: 3, field_visit_report: 0, dft_application: 1 }), ["fris-dft", "outcomes", "gardens"])
+// Fields of Narrative Report templates that have forms
+const soarNarrative = narrativeFields({ sections: [
+  { fields: [{ name: "casework_enabled", type: "radio" }, { name: "new_cases", type: "group" }] },
+  { fields: [{ name: "community_gardens", type: "repeatable" }, { name: "household_gardens_count", type: "text" }] },
+  { fields: [{ name: "challenges", type: "repeatable" }, { name: "successes", type: "repeatable" }] },
+] })
+// ddi-gms: its own narrative form, where "challenges" is a tick-box list, not the SOAR challenge list
+const ddiNarrative = narrativeFields({ sections: [
+  { fields: [{ name: "activities", type: "repeatable" }, { name: "other_activities_summary", type: "textarea" }] },
+  { fields: [{ name: "challenges", type: "multiselect" }, { name: "challenge_narrative", type: "textarea" }] },
+] })
+assert.deepEqual(availableTabs({ narrative_report: 3, field_visit_report: 0, dft_application: 1 }, soarNarrative), ["fris-dft", "outcomes", "gardens"])
+assert.deepEqual(availableTabs({ narrative_report: 47 }, ddiNarrative), [], "a narrative form without case or garden questions shows neither tab")
+assert.deepEqual(availableTabs({ narrative_report: 3 }), [], "no narrative fields known means no Cases or Gardens tab")
+assert.deepEqual(availableTabs({ narrative_report: 3 }, narrativeFields({ sections: [{ fields: [{ name: "successes", type: "repeatable" }] }] })), ["outcomes"])
+assert.deepEqual(availableTabs({ narrative_report: 3 }, narrativeFields({ sections: [{ fields: [{ name: "garden_yields", type: "group" }] }] })), ["gardens"])
+assert.deepEqual(availableTabs({ narrative_report: 0 }, soarNarrative), [], "the questions alone are not enough without forms")
 assert.deepEqual(availableTabs({}), [])
 assert.deepEqual(availableTabs({ fris_application: 2, field_visit_report: 1 }), ["fris-dft", "visits"])
 
