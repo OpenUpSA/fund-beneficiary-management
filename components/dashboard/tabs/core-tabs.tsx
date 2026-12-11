@@ -4,7 +4,7 @@ import type { ldaTab, funderTab, fundTab } from "@/lib/dashboard/entities"
 import { StatCard } from "../stat-card"
 import { HorizontalBarChart } from "../horizontal-bar-chart"
 import { DataTable } from "../data-table"
-import { FundLink, FunderLink, Grid, LdaLink, rand, toDate } from "./shared"
+import { FundLink, FunderLink, Grid, rand, toDate } from "./shared"
 
 type LdaData = Awaited<ReturnType<typeof ldaTab>>
 type FunderData = Awaited<ReturnType<typeof funderTab>>
@@ -23,18 +23,6 @@ export function LdasTab({ data, period }: { data: LdaData; period: string }) {
         <HorizontalBarChart title="Active LDAs per development stage" items={data.byDevelopmentStage} />
         <HorizontalBarChart title="Active LDAs per province" items={data.byProvince} maxItems={20} />
       </Grid>
-      <DataTable
-        title="LDA records"
-        rows={data.rows}
-        rowKey={(r) => r.id}
-        columns={[
-          { key: "name", label: "Name", value: (r) => r.name, render: (r) => <LdaLink id={r.id} name={r.name} /> },
-          { key: "province", label: "Province", value: (r) => r.province },
-          { key: "stage", label: "Development stage", value: (r) => r.stage },
-          { key: "status", label: "Status", value: (r) => r.status },
-          { key: "funded", label: "Funded in period", value: (r) => r.funded, render: (r) => rand(r.funded), align: "right" },
-        ]}
-      />
     </div>
   )
 }

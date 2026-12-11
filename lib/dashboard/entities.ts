@@ -15,8 +15,6 @@ function periodWhere(filters: DashboardFilters): Record<string, unknown> {
 const allocation = (link: { amountType: string; amount: unknown }, fund: { defaultAmount: unknown }) =>
   link.amountType === "AD_HOC" && link.amount ? Number(link.amount) : fund.defaultAmount ? Number(fund.defaultAmount) : 0
 
-const provinceName = (provinces: ProvinceRef[], code: string | null | undefined) => provinces.find((p) => p.code === code)?.name ?? "—"
-
 function countBy<T>(items: T[], keys: (item: T) => string[]) {
   const counts = new Map<string, number>()
   for (const item of items) for (const key of keys(item)) counts.set(key, (counts.get(key) ?? 0) + 1)
@@ -32,7 +30,6 @@ export async function ldaTab(filters: DashboardFilters, provinces: ProvinceRef[]
       focusAreas: true,
       fundLocalDevelopmentAgencies: { where: { fundingStatus: "Active", ...periodWhere(filters) }, include: { fund: true } },
     },
-    orderBy: { name: "asc" },
   })
   const active = ldas.filter((l) => l.organisationStatus === "active")
   const totalFunded = active.reduce((sum, l) => sum + l.fundLocalDevelopmentAgencies.reduce((s, f) => s + allocation(f, f.fund), 0), 0)
@@ -44,14 +41,6 @@ export async function ldaTab(filters: DashboardFilters, provinces: ProvinceRef[]
     byFocusArea: countBy(active, (l) => l.focusAreas.map((f) => f.label)),
     byDevelopmentStage: countBy(active, (l) => (l.developmentStage ? [l.developmentStage.label] : [])),
     byProvince: provinces.map((p) => ({ ...provinceLabel(p), count: active.filter((l) => l.organisationDetail?.physicalProvince === p.code).length })),
-    rows: ldas.map((l) => ({
-      id: l.id,
-      name: l.name.trim(),
-      province: provinceName(provinces, l.organisationDetail?.physicalProvince),
-      stage: l.developmentStage?.label ?? "—",
-      status: l.organisationStatus === "active" ? "Active" : l.organisationStatus === "inactive" ? "Inactive" : "Archived",
-      funded: l.fundLocalDevelopmentAgencies.reduce((s, f) => s + allocation(f, f.fund), 0),
-    })),
   }
 }
 
