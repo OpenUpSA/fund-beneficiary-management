@@ -3,6 +3,7 @@ import { prisma } from "@/db"
 import { ldaWhere, type DashboardFilters } from "./filters"
 import type { DashboardForm, ProvinceRef } from "./forms-shared"
 import type { DashboardLda } from "./programme-officers"
+import { caseTypesFromTemplate } from "./narrative-data"
 
 export async function loadProvinces(): Promise<ProvinceRef[]> {
   return prisma.province.findMany({ orderBy: { id: "asc" }, select: { code: true, name: true, shortCode: true } })
@@ -90,4 +91,19 @@ export async function yearRange(): Promise<number[]> {
   const last = new Date().getUTCFullYear() + 1
   const first = Math.min(_min.fundingStart?.getUTCFullYear() ?? last - 1, last - 1)
   return Array.from({ length: last - first + 1 }, (_, i) => last - i)
+}
+
+/** Case types from the newest active Narrative Report template. */
+export async function loadCaseTypes() {
+  const template = await prisma.formTemplate.findFirst({
+    where: { category: { key: "narrative_report" } },
+    orderBy: [{ active: "desc" }, { id: "desc" }],
+    select: { form: true },
+  })
+  return caseTypesFromTemplate(template?.form ?? null)
+}
+
+export async function loadFocusAreas(): Promise<Map<number, string>> {
+  const rows = await prisma.focusArea.findMany({ select: { id: true, label: true } })
+  return new Map(rows.map((r) => [r.id, r.label]))
 }

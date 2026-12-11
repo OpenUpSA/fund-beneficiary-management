@@ -7,6 +7,7 @@ import type { FilterOption } from "@/components/ui/filter-button"
 import { Input } from "@/components/ui/input"
 import { FundersTab, FundsTab, LdasTab } from "./tabs/core-tabs"
 import { ProgrammeOfficersTab, ReportingTab, ReviewTab } from "./tabs/report-tabs"
+import { FrisDftTab, GardensTab, OutcomesTab, VisitsTab } from "./tabs/activity-tabs"
 
 type FilterKey = "year" | "quarter" | "province" | "stage" | "focus" | "fundType" | "fundStatus" | "caseType"
 
@@ -31,7 +32,12 @@ const TABS: TabDef[] = [
   { id: "pos", label: "Programme Officers", filters: FORM_FILTERS, component: ProgrammeOfficersTab },
   { id: "review", label: "Report Review", filters: FORM_FILTERS, component: ReviewTab },
 ]
-const OPTIONAL_TABS: TabDef[] = []
+const OPTIONAL_TABS: TabDef[] = [
+  { id: "fris-dft", label: "FRIS & DFT", filters: FORM_FILTERS, component: FrisDftTab },
+  { id: "outcomes", label: "Cases & Outcomes", filters: [...FORM_FILTERS, "caseType"], component: OutcomesTab },
+  { id: "gardens", label: "Gardens", filters: FORM_FILTERS, component: GardensTab },
+  { id: "visits", label: "Visits & Activities", filters: FORM_FILTERS, component: VisitsTab },
+]
 
 interface Options {
   years: number[]

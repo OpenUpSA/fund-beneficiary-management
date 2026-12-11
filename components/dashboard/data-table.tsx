@@ -2,6 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -26,7 +27,9 @@ function compare(a: unknown, b: unknown): number {
   return String(a).localeCompare(String(b), "en-ZA", { numeric: true, sensitivity: "base" })
 }
 
-/** A card with a table whose columns sort on click. Missing values always sort last. */
+const PAGE = 25
+
+/** A card with a table whose columns sort on click. Missing values always sort last. Shows 25 rows until "Show all". */
 export function DataTable<T>({ title, columns, rows, rowKey, empty = "No records match the selected filters." }: {
   title: string
   columns: Column<T>[]
@@ -35,6 +38,7 @@ export function DataTable<T>({ title, columns, rows, rowKey, empty = "No records
   empty?: string
 }) {
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null)
+  const [all, setAll] = useState(false)
   const sorted = useMemo(() => {
     const column = sort && columns.find((c) => c.key === sort.key)
     if (!column || !sort) return rows
@@ -48,7 +52,7 @@ export function DataTable<T>({ title, columns, rows, rowKey, empty = "No records
 
   return (
     <Card className="bg-white">
-      <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">{title}</CardTitle></CardHeader>
+      <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">{title}{rows.length > 0 && <span className="ml-2 font-normal text-muted-foreground">({rows.length})</span>}</CardTitle></CardHeader>
       <CardContent className="pt-0 overflow-x-auto">
         {rows.length === 0 ? (
           <p className="text-sm text-muted-foreground text-center py-4">{empty}</p>
@@ -75,7 +79,7 @@ export function DataTable<T>({ title, columns, rows, rowKey, empty = "No records
               </TableRow>
             </TableHeader>
             <TableBody>
-              {sorted.map((row) => (
+              {(all ? sorted : sorted.slice(0, PAGE)).map((row) => (
                 <TableRow key={rowKey(row)}>
                   {columns.map((c) => (
                     <TableCell key={c.key} className={cn("align-top", c.align === "right" && "text-right tabular-nums")}>
@@ -86,6 +90,11 @@ export function DataTable<T>({ title, columns, rows, rowKey, empty = "No records
               ))}
             </TableBody>
           </Table>
+        )}
+        {rows.length > PAGE && (
+          <Button variant="ghost" size="sm" className="mt-2" onClick={() => setAll((v) => !v)}>
+            {all ? `Show the first ${PAGE}` : `Show all ${rows.length}`}
+          </Button>
         )}
       </CardContent>
     </Card>
