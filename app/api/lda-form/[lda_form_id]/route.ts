@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import { AMOUNT_FORMAT_ERROR, parseAmount } from "@/lib/currency"
 import prisma from "@/db"
 import { Prisma } from "@prisma/client"
 
@@ -16,6 +17,7 @@ import { revalidateTag } from "next/cache";
 import { applyStatusReports, recalculateReports } from "@/lib/report-rules";
 import { refreshTitles } from "@/lib/form-title";
 import { placeForm, primaryOverlapError } from "@/lib/primary-form";
+import { statusChangeData } from "@/lib/form-status";
 
 
 export const dynamic = "force-dynamic"
@@ -289,13 +291,8 @@ export async function PATCH(req: NextRequest, { params }: { params: { lda_form_i
       approved?: Date | null;
       approvedById?: number | null;
       submitted?: Date | null;
-      formData?: Prisma.InputJsonObject;
     } = {};
 
-    if (Object.keys(approvalPrefills).length > 0) {
-      updateData.formData = formDataForValidation as Prisma.InputJsonObject;
-    }
-    
     // Process form status (needs to map from label to ID)
     if (data.formStatusLabel) {
       // Find the form status ID by label
@@ -307,24 +304,16 @@ export async function PATCH(req: NextRequest, { params }: { params: { lda_form_i
         updateData.formStatusId = formStatus.id;
       }
 
-      if (data.formStatusLabel === "Approved") {
-        updateData.approved = new Date();
-        updateData.approvedById = parseInt(user.id, 10);
-      } else {
-        updateData.approved = null;
-        updateData.approvedById = null;
-      }
-
-      if (data.formStatusLabel === "Draft") {
-        updateData.submitted = undefined;
-      }
+      Object.assign(updateData, statusChangeData(data.formStatusLabel, parseInt(user.id, 10), new Date()));
     }
     
     // Process other fields
     if (data.amount !== undefined) {
-      // Clean amount string and convert to number
-      const amountStr = data.amount.toString().replace(/[^0-9.]/g, '');
-      updateData.amount = parseFloat(amountStr);
+      const amount = parseAmount(data.amount);
+      if (amount === null) {
+        return NextResponse.json({ error: AMOUNT_FORMAT_ERROR }, { status: 400 });
+      }
+      updateData.amount = amount;
     }
     
     if (data.fundingStart) {
@@ -357,7 +346,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { lda_form_i
     }
 
     // Update the record
-    const updatedRecord = await prisma.localDevelopmentAgencyForm.update({
+    const saveForm = (db: Prisma.TransactionClient) => db.localDevelopmentAgencyForm.update({
       where: { id: ldaFormId },
       data: updateData,
       select: {
@@ -378,6 +367,20 @@ export async function PATCH(req: NextRequest, { params }: { params: { lda_form_i
         }
       }
     });
+
+    // Save the prefills and the approval together. Prefills only fill in missing
+    // keys (the right-hand side of || wins), so answers autosaved since the form
+    // was read above are kept.
+    const updatedRecord = Object.keys(approvalPrefills).length > 0
+      ? await prisma.$transaction(async (tx) => {
+          await tx.$executeRaw`
+            UPDATE "LocalDevelopmentAgencyForm"
+            SET "formData" = ${JSON.stringify(approvalPrefills)}::jsonb || COALESCE("formData", '{}'::jsonb)
+            WHERE id = ${ldaFormId}
+          `;
+          return saveForm(tx);
+        })
+      : await saveForm(prisma);
 
     // Only dispatch approval events after the status and prefills are saved.
     if (data.formStatusLabel === "Approved") {

@@ -30,6 +30,32 @@ export function parseCurrency(value: string | number | null | undefined): number
   return negative ? -num : num
 }
 
+export const AMOUNT_FORMAT_ERROR = "Enter a clear amount, e.g. R 42 000,00 or R 42000.00"
+
+const AMOUNT_FORMATS = [
+  /^(?:\d+|\d{1,3}(?: \d{3})+)(?:[.,]\d{1,2})?$/, // 42000 · 42 000,00 · 42000.00
+  /^\d{1,3}(?:,\d{3})+\.\d{1,2}$/, // 42,000.00
+  /^\d{1,3}(?:\.\d{3})+,\d{1,2}$/, // 42.000,00
+  /^\d{1,3}(?:(?:,\d{3}){2,}|(?:\.\d{3}){2,})$/, // 1,234,567
+]
+
+/**
+ * Read an amount typed with or without "R". Returns null when it's empty,
+ * malformed or could mean two things ("42.000" is 42 or 42 thousand), so it
+ * can be refused instead of guessed.
+ */
+export function parseAmount(value: unknown): number | null {
+  if (typeof value === "number") return Number.isFinite(value) && value >= 0 ? value : null
+  if (typeof value !== "string") return null
+  const text = value.trim().replace(/^R/i, "").trim().replace(/\s/g, " ")
+  if (!AMOUNT_FORMATS.some((format) => format.test(text))) return null
+  const digits = text.replace(/ /g, "")
+  // One or two digits after the last separator are cents; otherwise every separator is for thousands
+  const cents = digits.match(/[.,](\d{1,2})$/)
+  const whole = (cents ? digits.slice(0, -cents[0].length) : digits).replace(/[.,]/g, "")
+  return Number(cents ? `${whole}.${cents[1]}` : whole)
+}
+
 /** Rand display used across the app — "R12 345.67"; whole amounts drop the decimals. */
 export function formatRand(value: number | string | null | undefined): string {
   const num = typeof value === "number" ? value : parseCurrency(value)

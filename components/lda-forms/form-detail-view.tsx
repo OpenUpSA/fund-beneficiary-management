@@ -1,11 +1,12 @@
 "use client"
+import { canEditAnswers, statusDisplay } from "@/lib/form-status"
 import { useForm, Controller } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { Calendar } from "../ui/calendar";
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { format } from "date-fns"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
@@ -16,6 +17,7 @@ import { cn } from "@/lib/utils"
 import DynamicForm from "@/components/form-templates/dynamicForm"
 import { useSearchParams } from "next/navigation"
 import { toast } from "sonner"
+import { AMOUNT_FORMAT_ERROR, formatCurrencyValue, parseAmount } from "@/lib/currency"
 import { useSession } from "next-auth/react"
 import { canFillForm, canApproveForm } from "@/lib/permissions"
 import { formPeriodDateForPicker, serializeFormPeriodDate } from "@/lib/form-period-dates"
@@ -61,9 +63,7 @@ interface LDAFormDetailViewProps {
 
 const FormSchema = z.object({
   formStatusLabel: z.string(),
-  amount: z.string().regex(/^R\s?[0-9,]*(\.[0-9]{1,2})?$/, {
-    message: "Amount must be in format R 0.00",
-  }),
+  amount: z.string().refine((value) => parseAmount(value) !== null, { message: AMOUNT_FORMAT_ERROR }),
   fundingStart: z.date().optional(),
   fundingEnd: z.date().optional(),
 })
@@ -73,6 +73,7 @@ type FormValues = z.infer<typeof FormSchema>
 export default function LDAFormDetailView({ ldaForm, dataChanged }: LDAFormDetailViewProps) {
 
   const [isEditing, setIsEditing] = useState(false)
+  const savedAmount = useRef(Number(ldaForm.amount || 0))
   const [focusMode, setFocusMode] = useState(false)
   const [isFormValid, setIsFormValid] = useState(false)
   const [completionStatus, setCompletionStatus] = useState({
@@ -118,11 +119,11 @@ export default function LDAFormDetailView({ ldaForm, dataChanged }: LDAFormDetai
     return date ? format(new Date(date), 'dd MMM yyyy, hh:mma') : 'Not set';
   };
 
-  const { control, formState: { errors } } = useForm<FormValues>({
+  const { control, trigger, setValue, formState: { errors } } = useForm<FormValues>({
     resolver: zodResolver(FormSchema),
     defaultValues: {
       formStatusLabel: ldaForm.formStatus?.label || '',
-      amount: `R ${ldaForm.amount || 0}`,
+      amount: `R ${formatCurrencyValue(Number(ldaForm.amount || 0))}`,
       fundingStart: formPeriodDateForPicker(ldaForm.fundingStart),
       fundingEnd: formPeriodDateForPicker(ldaForm.fundingEnd)
     }
@@ -312,19 +313,19 @@ export default function LDAFormDetailView({ ldaForm, dataChanged }: LDAFormDetai
                   </span>
                 )}
                 {ldaForm.formStatus?.label && (
-                  <span>Status: <strong className="text-foreground">{ldaForm.formStatus.label}</strong></span>
+                  <span>Status: <strong className="text-foreground">{statusDisplay(ldaForm.formStatus.label)}</strong></span>
                 )}
               </div>
             )}
           </div>
           <div className="flex gap-2 justify-end items-center">
-            {ldaForm.formStatus?.label === "Draft" && !isEditing && canFill && (
+            {canEditAnswers(ldaForm.formStatus?.label) && !isEditing && canFill && (
               <Button onClick={() => setIsEditing(true)}>
                 <PenLine className="h-4 w-4" />
                 <span>Edit form</span>
               </Button>
             )}
-            {ldaForm.formStatus?.label === "Draft" && !isEditing && canFill && (
+            {canEditAnswers(ldaForm.formStatus?.label) && !isEditing && canFill && (
               <Button
                 onClick={submitForm}
                 disabled={!isFormValid}
@@ -486,6 +487,7 @@ export default function LDAFormDetailView({ ldaForm, dataChanged }: LDAFormDetai
                           <SelectItem key="draft" value="Draft">Draft</SelectItem>
                           <SelectItem key="under_review" value="UnderReview">Under Review</SelectItem>
                           <SelectItem key="paused" value="Paused">Paused</SelectItem>
+                          <SelectItem key="changes_requested" value="ChangesRequested">Changes requested</SelectItem>
                           <SelectItem key="approved" value="Approved">Approved</SelectItem>
                           <SelectItem key="rejected" value="Rejected">Rejected</SelectItem>
                         </SelectContent>
@@ -508,10 +510,14 @@ export default function LDAFormDetailView({ ldaForm, dataChanged }: LDAFormDetai
                           placeholder="R 0.00" 
                           disabled={!canApprove}
                           className={errors.amount ? "border-red-500" : ""}
-                          onBlur={() => {
-                            if (canApprove) {
-                              updateField('amount', field.value)
-                            }
+                          onBlur={async () => {
+                            if (!canApprove || !(await trigger('amount'))) return
+                            const amount = parseAmount(field.value)
+                            if (amount === null) return
+                            // Show what is saved, so a mistake is easy to spot
+                            setValue('amount', `R ${formatCurrencyValue(amount)}`)
+                            if (amount === savedAmount.current) return
+                            if (await updateField('amount', amount)) savedAmount.current = amount
                           }}
                         />
                         {errors.amount && (

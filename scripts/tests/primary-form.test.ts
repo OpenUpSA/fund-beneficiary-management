@@ -33,16 +33,24 @@ const TEMPLATES: Record<string, Template> = {
   dftReport: category(4, "REPORT"),
   narrative: category(5, "REPORT"),
   orphanSecondary: category(6, "SECONDARY"),
+  fieldVisit: category(7, "REPORT"), // attached to nothing
   survey: { formCategoryId: null, category: null },
 }
 
 const d = (iso: string) => new Date(`${iso}T00:00:00.000Z`)
+
+// Narrative Report is attached to Grant Funding; DFT Report to DFT Application (a secondary under Grant Funding)
+const LINKS = [
+  { reportCategoryId: 5, parentCategory: TEMPLATES.grant.category! },
+  { reportCategoryId: 4, parentCategory: TEMPLATES.dft.category! },
+]
 
 // Nested equality for relation filters like { category: { role: "PRIMARY" } }
 function matchesObject(value: unknown, cond: Record<string, unknown>): boolean {
   if (!value || typeof value !== "object") return false
   return Object.entries(cond).every(([k, v]) => {
     const inner = (value as Record<string, unknown>)[k]
+    if (v && typeof v === "object" && Array.isArray((v as { in?: unknown[] }).in)) return (v as { in: unknown[] }).in.includes(inner)
     return v && typeof v === "object" ? matchesObject(inner, v as Record<string, unknown>) : inner === v
   })
 }
@@ -66,6 +74,11 @@ function matches(row: FormRow, where: Record<string, unknown>): boolean {
   })
 }
 
+const periodDates: Record<string, unknown> = {}
+runInNewContext(ts.transpileModule(readFileSync("lib/form-period-dates.ts", "utf8"), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+}).outputText, { exports: periodDates })
+
 function load(rows: Array<Partial<FormRow> & { id: number; template: Template }>) {
   const forms: FormRow[] = rows.map((r) => ({
     localDevelopmentAgencyId: 1,
@@ -85,6 +98,7 @@ function load(rows: Array<Partial<FormRow> & { id: number; template: Template }>
   })
 
   const prisma = {
+    reportRule: { findMany: async () => LINKS },
     localDevelopmentAgencyForm: {
       findUnique: async ({ where }: { where: { id: number } }) => (byId(where.id) ? view(byId(where.id)!) : null),
       findFirst: async ({ where, orderBy }: { where: Record<string, unknown>; orderBy?: unknown }) => {
@@ -106,6 +120,7 @@ function load(rows: Array<Partial<FormRow> & { id: number; template: Template }>
   runInNewContext(source, {
     exports,
     require: (name: string) => {
+      if (name === "@/lib/form-period-dates") return periodDates
       assert.equal(name, "@/db", `Unexpected dependency: ${name}`)
       return { default: prisma }
     },
@@ -114,6 +129,25 @@ function load(rows: Array<Partial<FormRow> & { id: number; template: Template }>
 }
 
 async function main() {
+  // Days, not times, decide: old local-midnight dates (22:00 UTC the evening before) and times of day
+  {
+    const rows = () => [
+      { id: 1, template: TEMPLATES.grant },
+      { id: 10, template: TEMPLATES.dft, fundingStart: new Date("2025-12-31T22:00:00.000Z") },
+      { id: 11, template: TEMPLATES.narrative, fundingStart: new Date("2026-12-31T14:00:00.000Z") },
+      { id: 12, template: TEMPLATES.dft, fundingStart: new Date("2026-12-31T22:00:00.000Z") },
+    ]
+    const one = load(rows())
+    for (const [id, expected] of [[10, 1], [11, 1], [12, null]] as const) {
+      assert.equal(await one.lib.assignPrimaryForm(id), expected)
+    }
+    const gathered = load(rows())
+    await gathered.lib.placeForm(1)
+    assert.deepEqual([10, 11, 12].map(gathered.primaryOf), [1, 1, null])
+    const planned = load(rows())
+    assert.deepEqual((await planned.lib.planRegroup()).map((c) => c.id), [10, 11])
+  }
+
   // A secondary form goes under the primary of its category whose period contains its start date
   {
     const { lib, primaryOf } = load([
@@ -127,6 +161,9 @@ async function main() {
       { id: 14, template: TEMPLATES.dft, localDevelopmentAgencyId: 2 },
       { id: 15, template: TEMPLATES.orphanSecondary },
       { id: 16, template: TEMPLATES.narrative },
+      { id: 17, template: TEMPLATES.fieldVisit },
+      { id: 18, template: TEMPLATES.dftReport, fundingStart: d("2027-04-01") },
+      { id: 19, template: TEMPLATES.narrative, fundingStart: d("2030-01-01") },
       { id: 4, template: TEMPLATES.grant, primaryFormId: 2, localDevelopmentAgencyId: 3 },
     ])
     assert.equal(await lib.assignPrimaryForm(10), 1)
@@ -136,7 +173,10 @@ async function main() {
     assert.equal(await lib.assignPrimaryForm(14), null, "Another LDA's primary is never used")
     assert.equal(await lib.assignPrimaryForm(1), null, "A primary is never grouped under another primary")
     assert.equal(await lib.assignPrimaryForm(15), null, "A secondary category with no parent stays ungrouped")
-    assert.equal(await lib.assignPrimaryForm(16), null, "A report not created for a parent stays ungrouped")
+    assert.equal(await lib.assignPrimaryForm(16), 1, "A report made by hand goes under the primary its kind is attached to, by date")
+    assert.equal(await lib.assignPrimaryForm(17), null, "A report attached to nothing stays ungrouped")
+    assert.equal(await lib.assignPrimaryForm(18), 2, "Attached through a secondary category: under that secondary's primary")
+    assert.equal(await lib.assignPrimaryForm(19), null, "No primary covers its date")
     assert.equal(await lib.assignPrimaryForm(4), null)
     assert.equal(primaryOf(4), null, "A form whose category became primary is released")
     assert.equal(primaryOf(10), 1)
@@ -175,8 +215,12 @@ async function main() {
       { id: 13, template: TEMPLATES.dft, localDevelopmentAgencyId: 2 },
       { id: 20, template: TEMPLATES.dftReport, linkedFormId: 10, fundingStart: d("2028-01-01") },
       { id: 21, template: TEMPLATES.narrative, linkedFormId: 1 },
+      { id: 22, template: TEMPLATES.narrative, fundingStart: d("2026-04-01") },
+      { id: 23, template: TEMPLATES.fieldVisit, fundingStart: d("2026-04-01") },
     ])
     await lib.placeForm(1)
+    assert.equal(primaryOf(22), 1, "A report made by hand in its period is attached")
+    assert.equal(primaryOf(23), null, "Unless its kind isn't attached to the category")
     assert.equal(primaryOf(10), 1)
     assert.equal(primaryOf(20), 1, "The DFT Report follows its DFT Application")
     assert.equal(primaryOf(21), 1, "Reports of the primary itself are grouped too")
@@ -219,11 +263,13 @@ async function main() {
       { id: 20, template: TEMPLATES.dftReport, linkedFormId: 10 },
       { id: 21, template: TEMPLATES.narrative, linkedFormId: 1 },
       { id: 30, template: TEMPLATES.grant, primaryFormId: 1 },
+      { id: 40, template: TEMPLATES.narrative, fundingStart: d("2026-01-01"), fundingEnd: d("2026-03-31") },
+      { id: 41, template: TEMPLATES.fieldVisit },
     ])
     const plan = await lib.planRegroup()
     assert.deepEqual(
       plan.map(({ id, from, to }) => [id, from, to]).sort((a, b) => (a[0] as number) - (b[0] as number)),
-      [[10, null, 1], [11, 1, null], [20, null, 1], [21, null, 1], [30, 1, null]],
+      [[10, null, 1], [11, 1, null], [20, null, 1], [21, null, 1], [30, 1, null], [40, null, 1]],
     )
   }
 

@@ -3,13 +3,16 @@ import React from "react"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "../ui/accordion"
 import { CircleSmall } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { ActivitiesFundedList } from "../form-templates/custom-layouts/activities-funded-list"
 
 type Props = {
   data: Record<string, string>
   form: Form
+  ldaId: number
+  formId: number
 }
 
-export default function LDAFormDataView({ data, form }: Props) {
+export default function LDAFormDataView({ data, form, ldaId, formId }: Props) {
   // Function to calculate completion status for a section
   const getSectionCompletionStatus = (sectionFields: Form['sections'][0]['fields']) => {
     const totalFields = sectionFields.length;
@@ -30,9 +33,11 @@ export default function LDAFormDataView({ data, form }: Props) {
     <div className="space-y-2">
       <Accordion type="multiple" defaultValue={[]}>
         {form.sections.map((section, sectionIndex) => {
-          const { completed, required } = getSectionCompletionStatus(section.fields);
+          const { completed, required } = getSectionCompletionStatus(
+            section.fields.filter((field) => field.layout !== "activities-funded-list")
+          );
           const isComplete = completed === required && required > 0;
-          const isEmpty = completed === 0;
+          const isEmpty = completed === 0 && required > 0;
           // We don't need isPartial as we're using a default style for partial completion
           
           return (
@@ -51,17 +56,20 @@ export default function LDAFormDataView({ data, form }: Props) {
               >
                 <div className="flex justify-between items-center w-full">
                   <span className="text-md font-semibold text-slate-900">{section.title}</span>
-                  <div className="flex items-center space-x-2 px-2">
+                  {required > 0 && <div className="flex items-center space-x-2 px-2">
                     <CircleSmall className="h-4 w-4 mr-1" fill={isComplete ? "#22C55E" : "#EF4444"} strokeWidth={0}/>
                     <span className="flex items-center text-slate-700 text-xs">
                       {completed}/{required} Required
                     </span>
-                  </div>
+                  </div>}
                 </div>
               </AccordionTrigger>
               <AccordionContent className="px-4 pt-2 pb-4 bg-white dark:bg-gray-950">
                 <div className="space-y-4">
-                  {section.fields.map((field) => (
+                  {section.fields.map((field) => field.layout === "activities-funded-list" ? (
+                    // Looked up from other forms, not answered in this one
+                    <ActivitiesFundedList key={field.name} inputField={{ ...field, show: true }} lda_id={ldaId} lda_form_id={formId} />
+                  ) : (
                     <div key={field.name}>
                       <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
                         {field.label}

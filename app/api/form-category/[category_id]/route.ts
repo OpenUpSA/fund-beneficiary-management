@@ -7,7 +7,7 @@ import { permissions } from "@/lib/permissions"
 import { formCategoryInputError, templateTypeForRole } from "@/lib/form-category"
 import { applyRegroup, planRegroup } from "@/lib/primary-form"
 import { refreshTitles } from "@/lib/form-title"
-import { formsGettingReport, replanForms, reportTimingInputError, TIMING_FIELDS } from "@/lib/report-rules"
+import { adoptMovedReports, formsGettingReport, replanForms, reportTimingInputError, TIMING_FIELDS } from "@/lib/report-rules"
 
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
@@ -76,6 +76,7 @@ export async function PUT(req: NextRequest, { params }: { params: { category_id:
     if (updated.role !== existing.role || updated.parentCategoryId !== existing.parentCategoryId) {
       const moves = await planRegroup()
       await applyRegroup(moves)
+      await adoptMovedReports(moves)
       await refreshTitles(moves.map((m) => m.id))
       revalidateTag("lda-forms:list")
     }

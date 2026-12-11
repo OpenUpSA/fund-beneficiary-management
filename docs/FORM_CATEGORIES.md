@@ -110,6 +110,14 @@ when none would):
   period is planned over them. (So switching quarterly → half-yearly mid-year keeps the past quarter
   and skips a half-year that would overlap it.)
 
+**A grant approved late doesn't get old reports.** A periodic report waiting
+for approval isn't created if its period ended before the form was approved
+(e.g. a grant approved in October gets no Q1–Q2 reports). The Reports dialog
+shows these as **Past** (for a form not approved yet: periods that have already
+ended). Changing a past report by hand brings it back: it's created on the next
+run. Reports with another trigger status, one-off reports, and forms approved
+before approval dates were saved still catch up as before.
+
 A newly planned report that is already open (e.g. attaching a report to a grant
 that's already approved) is created by the next daily run, or Admin → Reports →
 Run now.
@@ -117,6 +125,15 @@ Run now.
 Changing a form's own start/end dates re-plans it the same way, but over its
 whole period; the form page asks first when it has upcoming reports. Detaching
 a report asks too, saying how many upcoming reports it removes.
+
+**Reports made by hand** (not created from a plan, e.g. ones from before this
+release) go under the grant (primary form) their report category is attached
+to, directly or through a secondary category, by their start date. If one
+covers a planned report of the same kind and period, that planned report counts
+as created by it, so the daily job never makes a second one, and it shows that
+period (e.g. Q1 2026) in Year / Quarter. Changing the report's dates matches it
+again and frees the old period. One-off reports (e.g. DFT Report) are never
+matched by date, only by the form they're linked to.
 
 Once created, a planned report links to its report form, which is edited like
 any form. Rejecting the parent rejects its after-status reports; moving it back
@@ -159,6 +176,7 @@ included; reports are set up only on the Categories page.
    list shows any without one), set the report categories' timing and attach
    them.
 2. `yarn plan-reports` (dry run, then `--commit`) to plan existing forms' reports.
-3. `yarn link-primary-forms` (dry run, then `--commit`) to group existing forms.
+3. `yarn link-primary-forms` (dry run, then `--commit`) to group existing forms,
+   including reports made by hand, and match those reports to planned reports.
 4. `yarn refresh-titles` (dry run, then `--commit`) to give existing forms their
    automatic titles (titles changed by hand are kept).

@@ -159,7 +159,9 @@ export default async function Page({ params, searchParams }: FormTemplatePagePro
             <CardContent className="p-5">
               {ldaForm.formTemplate.form && <LDAFormDataView
                 data={ldaForm.formData as Record<string, string>}
-                form={ldaForm.formTemplate.form as unknown as Form} />}
+                form={ldaForm.formTemplate.form as unknown as Form}
+                ldaId={ldaForm.localDevelopmentAgency.id}
+                formId={ldaForm.id} />}
             </CardContent>
           </Card>
         </div>

@@ -70,8 +70,8 @@ export function ActivitiesFundedList({ inputField, lda_id, lda_form_id }: Activi
       setIsLoading(true)
       try {
         const params = new URLSearchParams({
-          quarterStart: reportDates.fundingStart.split('T')[0],
-          quarterEnd: reportDates.fundingEnd.split('T')[0],
+          quarterStart: reportDates.fundingStart,
+          quarterEnd: reportDates.fundingEnd,
         })
         // Only add filter if it has values
         if (formCategoriesStr) params.set('formCategories', formCategoriesStr)
@@ -96,7 +96,7 @@ export function ActivitiesFundedList({ inputField, lda_id, lda_form_id }: Activi
     <div className="space-y-2 px-4 mb-4">
       <h3 className="text-lg font-medium text-slate-900">{inputField.label}</h3>
       <p className="text-sm text-slate-500 mb-3">
-        These activities have been pulled from the FRIS and DFT reports you have submitted during this reporting period.
+        These activities have been pulled from the approved FRIS claims and DFT reports with an activity date in this reporting period.
       </p>
 
       {isLoading ? (

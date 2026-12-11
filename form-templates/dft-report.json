@@ -277,7 +277,17 @@
           "type": "fileUpload",
           "label": "Upload an image of your attendance register",
           "config": {
-            "destination": "document"
+            "destination": "document",
+            "accepted_file_types": [
+              "application/pdf",
+              "image/png",
+              "image/jpeg",
+              "image/jpg",
+              "application/msword",
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+              "application/vnd.ms-excel",
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            ]
           },
           "show_if": {
             "field": "did_not_take_attendance",
@@ -435,7 +445,13 @@
           "type": "fileUpload",
           "label": "Upload photos from this activity",
           "config": {
-            "destination": "document"
+            "destination": "media",
+            "accepted_file_types": [
+              "image/png",
+              "image/jpeg",
+              "image/jpg",
+              "image/webp"
+            ]
           },
           "show_if": {
             "field": "major_deviations",

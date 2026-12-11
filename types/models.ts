@@ -148,6 +148,7 @@ export type LocalDevelopmentAgencyListItem = Prisma.LocalDevelopmentAgencyGetPay
     developmentStage: { select: { id: true; label: true } }
     focusAreas: { select: { id: true; label: true; icon: true } }
     programmeOfficer: { select: { id: true; name: true } }
+    fundLocalDevelopmentAgencies: { select: { fund: { select: { id: true; name: true } } } }
     organisationDetail: {
       select: {
         physicalProvince: true

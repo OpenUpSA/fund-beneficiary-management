@@ -41,6 +41,9 @@ const GENERIC_MIME_TYPES = ["", "application/octet-stream"]
 
 export const FORM_UPLOAD_MIME_TYPES = [...new Set(Object.values(ALLOWED_TYPES).flatMap(t => t.mimeTypes))]
 
+// The media library holds images only (no SVG: it can carry scripts)
+export const MEDIA_UPLOAD_MIME_TYPES = ["image/png", "image/jpeg", "image/jpg", "image/webp", "image/gif", "image/heic", "image/heif"]
+
 const extensionOf = (name: string): string => {
   const dot = name.lastIndexOf(".")
   return dot === -1 ? "" : name.slice(dot + 1).toLowerCase()

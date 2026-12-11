@@ -25,7 +25,7 @@ interface Props {
 
 type FundAllocation = LocalDevelopmentAgencyFull["fundLocalDevelopmentAgencies"][number]
 
-// Same allocation rule as /api/dashboard/stats: an AD_HOC link uses its own
+// Same allocation rule as the dashboard (lib/dashboard/entities.ts): an AD_HOC link uses its own
 // amount, otherwise the fund's current default applies.
 const allocationAmount = (funding: FundAllocation): number => {
   if (funding.amountType === "AD_HOC" && funding.amount) return Number(funding.amount)

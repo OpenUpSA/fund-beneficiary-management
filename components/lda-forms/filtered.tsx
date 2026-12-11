@@ -383,6 +383,7 @@ export function FilteredLDAForms({ ldaForms, lda, formTemplates = [], formStatus
                 // Adding keys to each status badge element to prevent React key warnings
                 if (ldaForm.formStatus.label === "Draft") return <div key={`status-${ldaForm.id}-draft`} className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-gray-400"></span> Draft</div>;
                 if (ldaForm.formStatus.label === "In Progress") return <div key={`status-${ldaForm.id}-progress`} className="flex items-center gap-1 text-blue-600"><span className="w-2 h-2 rounded-full bg-blue-600"></span> Underway</div>;
+                if (ldaForm.formStatus.label === "ChangesRequested") return <div key={`status-${ldaForm.id}-changes`} className="flex items-center gap-1 text-amber-600"><span className="w-2 h-2 rounded-full bg-amber-500"></span> Changes requested</div>;
                 if (ldaForm.formStatus.label === "Approved") return <div key={`status-${ldaForm.id}-approved`} className="flex items-center gap-1 text-green-600"><span className="w-2 h-2 rounded-full bg-green-600"></span> Approved</div>;
                 if (ldaForm.formStatus.label === "Completed") return <div key={`status-${ldaForm.id}-completed`} className="flex items-center gap-1 text-green-600"><span className="w-2 h-2 rounded-full bg-green-600"></span> Completed</div>;
                 return <div key={`status-${ldaForm.id}-other`} className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-gray-400"></span> {ldaForm.formStatus.label}</div>;

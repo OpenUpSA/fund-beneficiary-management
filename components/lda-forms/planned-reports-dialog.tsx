@@ -24,6 +24,8 @@ interface PlannedReport {
   dueDays: number | null
   status: "PLANNED" | "SKIPPED" | "CREATED"
   edited: boolean
+  /** Its period ended before the form was approved (or before today, if it isn't approved yet), so it won't be created */
+  past: boolean
   reportCategory: { id: number; label: string }
   triggerStatus: { id: number; label: string } | null
   reportForm: { id: number; title: string; localDevelopmentAgencyId: number; formStatus: { label: string } } | null
@@ -138,8 +140,9 @@ export function PlannedReportsDialog({
           <DialogHeader>
             <DialogTitle>Reports for {formTitle}</DialogTitle>
             <DialogDescription>
-              Each report is created when it opens. Before then you can change its dates or label, or skip it. Changed and
-              skipped reports stay that way when the form&apos;s dates or the report settings change.
+              Each report is created when it opens, once the form is approved. Before then you can change its dates or label, or
+              skip it. Changed and skipped reports stay that way when the form&apos;s dates or the report settings change.
+              Reports whose period ended before approval are <strong>Past</strong> and aren&apos;t created; change one to create it anyway.
             </DialogDescription>
           </DialogHeader>
           {rows === null ? (
@@ -163,7 +166,7 @@ export function PlannedReportsDialog({
                 </TableHeader>
                 <TableBody>
                   {rows.map((row) => (
-                    <TableRow key={row.id} className={cn(row.status === "SKIPPED" && "text-muted-foreground")}>
+                    <TableRow key={row.id} className={cn((row.status === "SKIPPED" || row.past) && "text-muted-foreground")}>
                       <TableCell>
                         <span className={cn("font-medium", row.status === "SKIPPED" && "line-through")}>{row.reportCategory.label}</span>
                         {row.label && <span className={cn(row.status === "SKIPPED" && "line-through")}> – {row.label}</span>}
@@ -184,8 +187,12 @@ export function PlannedReportsDialog({
                           </Link>
                         ) : (
                           <div className="flex items-center gap-1.5">
-                            <Badge variant={row.status === "SKIPPED" ? "secondary" : "outline"} className="font-normal">
-                              {row.status === "SKIPPED" ? "Skipped" : "Planned"}
+                            <Badge
+                              variant={row.status === "SKIPPED" || row.past ? "secondary" : "outline"}
+                              className="font-normal"
+                              title={row.past ? "Its period ended before the form was approved, so it won't be created" : undefined}
+                            >
+                              {row.status === "SKIPPED" ? "Skipped" : row.past ? "Past" : "Planned"}
                             </Badge>
                             {row.edited && <span className="text-xs text-muted-foreground">changed</span>}
                           </div>

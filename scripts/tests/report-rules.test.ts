@@ -15,6 +15,7 @@ const loadPure = (file: string) => {
 }
 const formatModule = loadPure("lib/report-rule-format.ts")
 const timingModule = loadPure("lib/report-timing.ts")
+const periodDatesModule = loadPure("lib/form-period-dates.ts")
 const treeModule = loadPure("lib/form-tree.ts")
 const source = transpile("lib/report-rules.ts")
 
@@ -58,6 +59,7 @@ type Row = Record<string, any>
 function matches(row: Row, where: Row = {}): boolean {
   return Object.entries(where).every(([key, cond]) => {
     if (key === "OR") return (cond as Row[]).some((c) => matches(row, c))
+    if (key === "AND") return (cond as Row[]).every((c) => matches(row, c))
     const value = row[key]
     if (cond === null || typeof cond !== "object" || cond instanceof Date) {
       return cond instanceof Date ? value?.getTime() === cond.getTime() : value === cond
@@ -149,7 +151,13 @@ function load(world: Partial<World>) {
     },
     localDevelopmentAgencyForm: {
       findUnique: async ({ where }: Row) => (form(where.id) ? formView(form(where.id)) : null),
-      findMany: async ({ where }: Row) => db.forms.filter((f) => matches(f, where)).map((f) => ({ id: f.id })),
+      // Also the relation filters adoptReports uses: no planned row yet, template's category in a list
+      findMany: async ({ where }: Row) => db.forms.filter((f) => {
+        const { plannedAs, formTemplate: byTemplate, ...rest } = where ?? {}
+        if (plannedAs === null && db.planned.some((p) => p.reportFormId === f.id)) return false
+        if (byTemplate?.formCategoryId?.in && !byTemplate.formCategoryId.in.includes(template(f.formTemplateId).formCategoryId)) return false
+        return matches(f, rest)
+      }).map(formView),
       create: async ({ data }: Row) => {
         const row = { ...data, id: nextId++ }
         db.forms.push(row)
@@ -170,7 +178,11 @@ function load(world: Partial<World>) {
       },
       findMany: async ({ where }: Row) =>
         db.planned
-          .filter((p) => matches(p, where))
+          .filter((p) => {
+            const { reportForm, ...rest } = where ?? {}
+            if (reportForm && !(form(p.reportFormId) && matches(form(p.reportFormId), reportForm))) return false
+            return matches(p, rest)
+          })
           .sort((a, b) => (a.opensOn?.getTime() ?? 0) - (b.opensOn?.getTime() ?? 0) || a.id - b.id)
           .map(plannedView),
       findUniqueOrThrow: async ({ where }: Row) => plannedView(db.planned.find((p) => p.id === where.id)!),
@@ -190,6 +202,7 @@ function load(world: Partial<World>) {
       if (name === "@/lib/report-rule-format") return formatModule
       if (name === "@/lib/report-timing") return timingModule
       if (name === "@/lib/form-tree") return treeModule
+      if (name === "@/lib/form-period-dates") return periodDatesModule
       assert.equal(name, "@/db", `Unexpected dependency: ${name}`)
       return { default: prisma }
     },
@@ -347,6 +360,172 @@ async function main() {
     same(rowsOf(db, 106).map((r) => r.label), ["Q1 2025", "Q2 2025", "Q3 2025", "Q4 2026"], "The finished grant is untouched")
   }
 
+  // Reports made by hand under the grant take the place of the planned report of their period, so none is made twice
+  {
+    const handMade = (id: number, start: Date, end: Date): Row => ({
+      id, title: `Narrative ${id}`, localDevelopmentAgencyId: 7, formTemplateId: 51, formStatusId: STATUS.Draft.id,
+      fundingStart: start, fundingEnd: end, primaryFormId: 120, linkedFormId: null,
+    })
+    const { lib, db } = load({
+      forms: [
+        grantForm(120, { formStatusId: STATUS.Approved.id }),
+        handMade(121, d("2026-04-01"), d("2026-06-30")),
+        // Saved as the evening before (old local-midnight dates): still Q2
+        handMade(122, new Date("2026-06-30T22:00:00.000Z"), d("2026-09-30")),
+      ],
+      links: [narrativeLink],
+    })
+    await lib.planReports(120)
+    same(rowsOf(db, 120).map((r) => [r.label, r.status, r.reportFormId]), [
+      ["Q1 2026", "CREATED", 121],
+      ["Q2 2026", "CREATED", 122],
+      ["Q3 2026", "PLANNED", null],
+      ["Q4 2027", "PLANNED", null],
+    ])
+    const run = await lib.generateDueReports(d("2026-10-20"))
+    assert.equal(run.created, 0, "Q1 and Q2 already exist (made by hand); Q3 hasn't opened")
+    // Re-planning keeps them matched, and a later report made by hand is matched too
+    db.forms.push(handMade(123, d("2026-10-01"), d("2026-12-31")))
+    await lib.recalculateReports(120)
+    same(rowsOf(db, 120).map((r) => [r.label, r.status, r.reportFormId]), [
+      ["Q1 2026", "CREATED", 121],
+      ["Q2 2026", "CREATED", 122],
+      ["Q3 2026", "CREATED", 123],
+      ["Q4 2027", "PLANNED", null],
+    ])
+  }
+
+  // A report dated the last day of a period belongs to that period, never the next one,
+  // even when that period's row is already taken (e.g. a Q3 report on 30 Sep must not use up Q4)
+  {
+    const handMade = (id: number, start: Date, end: Date): Row => ({
+      id, title: `Narrative ${id}`, localDevelopmentAgencyId: 7, formTemplateId: 51, formStatusId: STATUS.Draft.id,
+      fundingStart: start, fundingEnd: end, primaryFormId: 130, linkedFormId: null,
+    })
+    const { lib, db } = load({
+      forms: [
+        grantForm(130, { formStatusId: STATUS.Approved.id }),
+        handMade(131, d("2026-04-01"), d("2026-06-30")),
+        handMade(132, d("2026-06-30"), d("2026-06-16")),
+      ],
+      links: [narrativeLink],
+    })
+    await lib.planReports(130)
+    same(rowsOf(db, 130).map((r) => [r.label, r.status, r.reportFormId]), [
+      ["Q1 2026", "CREATED", 131],
+      ["Q2 2026", "PLANNED", null],
+      ["Q3 2026", "PLANNED", null],
+      ["Q4 2027", "PLANNED", null],
+    ], "The second Q1 report doesn't take Q2")
+  }
+
+  // Correcting a hand-made report's dates moves it to the right period and frees the wrong one
+  {
+    const hand = (id: number, start: Date, extra: Row = {}): Row => ({
+      id, title: `Report ${id}`, localDevelopmentAgencyId: 7, formTemplateId: 51, formStatusId: STATUS.Draft.id,
+      fundingStart: start, fundingEnd: start, primaryFormId: 140, linkedFormId: null, ...extra,
+    })
+    const { lib, db } = load({
+      forms: [
+        grantForm(140, { formStatusId: STATUS.Approved.id }),
+        grantForm(150, { fundingStart: d("2027-04-01"), fundingEnd: d("2028-03-31"), formStatusId: STATUS.Approved.id }),
+      ],
+      links: [narrativeLink],
+    })
+    await lib.planReports(140)
+    await lib.planReports(150)
+    const report = hand(141, new Date("2026-10-05T09:00:00.000Z"))
+    db.forms.push(report)
+    await lib.planReports(141)
+    const matched = (parent: number) => rowsOf(db, parent).map((r) => r.reportFormId)
+    same(matched(140), [null, null, 141, null])
+    report.fundingStart = d("2026-07-01")
+    await lib.recalculateReports(141)
+    same(matched(140), [null, 141, null, null], "Moved to the period it's now dated in")
+    same(rowsOf(db, 140).map((r) => r.status), ["PLANNED", "CREATED", "PLANNED", "PLANNED"])
+
+    // Moved to another grant, then to none
+    Object.assign(report, { fundingStart: d("2027-04-01"), primaryFormId: 150 })
+    await lib.recalculateReports(141)
+    same(matched(140), [null, null, null, null])
+    same(matched(150), [141, null, null, null])
+    report.primaryFormId = null
+    await lib.recalculateReports(141)
+    same(matched(150), [null, null, null, null])
+
+    // A report the app created keeps its planned report whatever its dates
+    const row = rowsOf(db, 140)[0]
+    const made = await lib.createReport(row.id, d("2026-06-20"))
+    assert.ok(made.ok)
+    const created = db.forms[db.forms.length - 1]
+    created.fundingStart = d("2026-11-01")
+    await lib.recalculateReports(created.id)
+    assert.equal(rowsOf(db, 140)[0].reportFormId, created.id)
+  }
+
+  // A time in the day doesn't change which day a report starts on (only old local-midnight dates roll over)
+  {
+    const { lib, db } = load({
+      forms: [
+        grantForm(160, { formStatusId: STATUS.Approved.id }),
+        { ...grantForm(161), formTemplateId: 51, fundingStart: new Date("2026-06-30T14:00:00.000Z"), primaryFormId: 160, linkedFormId: null },
+      ],
+      links: [narrativeLink],
+    })
+    await lib.planReports(160)
+    same(rowsOf(db, 160).map((r) => r.reportFormId), [161, null, null, null])
+  }
+
+  // One-off reports (e.g. DFT Report) are matched only by the form they're linked to, never by date
+  {
+    const { lib, db } = load({
+      templates: [
+        { id: 10, formCategoryId: 1, name: "Grant", active: true, createdAt: d("2026-01-01") },
+        { id: 30, formCategoryId: 3, name: "DFT Application", active: true, createdAt: d("2026-01-01") },
+        { id: 70, formCategoryId: 6, name: "DFT Report", active: true, createdAt: d("2026-01-01") },
+      ],
+      forms: [
+        grantForm(170, { formStatusId: STATUS.Approved.id, linkedFormId: null }),
+        grantForm(171, { formTemplateId: 30, primaryFormId: 170, linkedFormId: null, formStatusId: STATUS.UnderReview.id }),
+        grantForm(172, { formTemplateId: 30, primaryFormId: 170, linkedFormId: null, formStatusId: STATUS.Approved.id }),
+        // Not under any grant
+        grantForm(173, { formTemplateId: 30, linkedFormId: null, formStatusId: STATUS.Approved.id }),
+        grantForm(180, { formTemplateId: 70, primaryFormId: 170, linkedFormId: null, formStatusId: STATUS.UnderReview.id }),
+        grantForm(182, { formTemplateId: 70, primaryFormId: 170, linkedFormId: 172, fundingStart: d("2029-01-01"), formStatusId: STATUS.Approved.id }),
+        grantForm(183, { formTemplateId: 70, linkedFormId: 173, formStatusId: STATUS.Approved.id }),
+      ],
+      links: [{ id: 2, parentCategoryId: 3, reportCategoryId: 6, overrides: [] }],
+    })
+    for (const id of [171, 172, 173]) await lib.planReports(id)
+    same(db.planned.map((p) => [p.parentFormId, p.reportFormId]), [[171, null], [172, 182], [173, 183]])
+    await lib.applyStatusReports(171, d("2026-07-01"))
+    assert.equal(db.forms.find((f) => f.id === 180)!.formStatusId, STATUS.UnderReview.id, "An unrelated report is never paused")
+    assert.equal((await lib.generateDueReports(d("2026-07-01"))).created, 0, "Linked reports already exist")
+  }
+
+  // The daily job matches hand-made reports first, however they got under the grant
+  {
+    const { lib, db } = load({ forms: [grantForm(190, { formStatusId: STATUS.Approved.id })], links: [narrativeLink] })
+    await lib.planReports(190)
+    db.forms.push({ ...grantForm(191), formTemplateId: 51, primaryFormId: 190, linkedFormId: null })
+    assert.equal((await lib.generateDueReports(d("2026-06-20"))).created, 0)
+    same(rowsOf(db, 190).map((r) => r.reportFormId), [191, null, null, null])
+  }
+
+  // After a regroup, both the old and the new grant's planned reports follow
+  {
+    const { lib, db } = load({
+      forms: [grantForm(200), grantForm(201), { ...grantForm(202), formTemplateId: 51, primaryFormId: 200, linkedFormId: null }],
+      links: [narrativeLink],
+    })
+    await lib.planReports(200)
+    await lib.planReports(201)
+    db.forms[2].primaryFormId = 201
+    await lib.adoptMovedReports([{ id: 202, from: 200, to: 201 }])
+    same(rowsOf(db, 200).map((r) => r.reportFormId), [null, null, null, null])
+    same(rowsOf(db, 201).map((r) => r.reportFormId), [202, null, null, null])
+  }
+
   // ─── Creating ──────────────────────────────────────────────────────────────
 
   // The job creates opened rows for approved parents, from the newest active template, once
@@ -364,6 +543,33 @@ async function main() {
     same(rowsOf(db, 110).map((r) => r.status), ["CREATED", "CREATED", "PLANNED", "PLANNED"])
     assert.equal(rowsOf(db, 110)[0].reportFormId, reports[0].id)
     assert.equal((await lib.generateDueReports(d("2026-10-20"))).created, 0, "Running twice creates nothing new")
+  }
+
+  // A grant approved late: quarters that ended before approval are past and never created,
+  // unless changed by hand; reports waiting for another status are still caught up
+  {
+    const late = { formStatusId: STATUS.Approved.id, approved: new Date("2026-10-05T08:00:00.000Z") }
+    const { lib, db } = load({ forms: [grantForm(115, late)], links: [narrativeLink] })
+    await lib.planReports(115)
+    const [q1, q2, q3] = rowsOf(db, 115)
+    const isPast = lib.isPastReport as (row: Row, approved: Date | null, today: Date) => boolean
+    assert.equal(isPast(q1, late.approved, d("2026-10-20")), true)
+    assert.equal(isPast(q3, late.approved, d("2026-10-20")), false)
+    assert.equal(isPast(q2, null, d("2026-10-20")), true, "Not approved yet: past if it has already ended")
+    assert.equal(isPast(q3, null, d("2027-01-05")), true)
+    assert.equal(isPast({ ...q2, edited: true }, late.approved, d("2026-10-20")), false)
+    assert.equal(isPast({ ...q1, status: "CREATED" }, late.approved, d("2026-10-20")), false)
+    assert.equal(isPast({ ...q1, triggerStatusId: STATUS.UnderReview.id }, late.approved, d("2026-10-20")), false, "Waits for submission, not approval")
+    assert.equal(isPast({ ...q1, period: 0 }, late.approved, d("2026-10-20")), false, "One-off reports are never past")
+    Object.assign(q2, { edited: true })
+    const run = await lib.generateDueReports(d("2026-10-20"))
+    same(db.forms.filter((f) => f.linkedFormId === 115).map((f) => f.title), ["Narrative Report 2026 – Q2 2026"], "Q1 ended before approval; Q2 was changed by hand")
+    same(rowsOf(db, 115).map((r) => r.status), ["PLANNED", "CREATED", "PLANNED", "PLANNED"])
+    assert.equal(run.created, 1)
+    // A run on the approval day itself still creates a quarter that ends that day
+    const onTime = load({ forms: [grantForm(117, { formStatusId: STATUS.Approved.id, approved: new Date("2026-06-30T09:00:00.000Z") })], links: [narrativeLink] })
+    await onTime.lib.planReports(117)
+    assert.equal((await onTime.lib.generateDueReports(d("2026-10-20"))).created, 2, "Approved on Q1's last day: Q1 and Q2 are created")
   }
 
   // Parents that haven't reached the trigger get nothing; skipped reports are never created

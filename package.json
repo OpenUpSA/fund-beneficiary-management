@@ -21,7 +21,9 @@
     "link-primary-forms": "tsx ./scripts/link-primary-forms.ts",
     "plan-reports": "tsx ./scripts/plan-reports.ts",
     "refresh-titles": "tsx ./scripts/refresh-titles.ts",
-    "test": "node -r tsx/cjs scripts/tests/form-period-dates.test.ts && node -r tsx/cjs scripts/tests/form-period-api.test.ts && node -r tsx/cjs scripts/tests/form-approval-prefill.test.ts && node -r tsx/cjs scripts/tests/lda-logo-api.test.ts && node -r tsx/cjs scripts/tests/form-upload.test.ts && node -r tsx/cjs scripts/tests/lda-form-create.test.ts && node -r tsx/cjs scripts/tests/geocode-address.test.ts && node -r tsx/cjs scripts/tests/primary-form.test.ts && node -r tsx/cjs scripts/tests/form-tree.test.ts && node -r tsx/cjs scripts/tests/form-category.test.ts && node -r tsx/cjs scripts/tests/report-rules.test.ts",
+    "fix-2027-grant-dates": "tsx ./scripts/fix-2027-grant-dates.ts",
+    "check-form-dates": "tsx ./scripts/check-form-dates.ts",
+    "test": "node -r tsx/cjs scripts/tests/form-period-dates.test.ts && node -r tsx/cjs scripts/tests/form-period-api.test.ts && node -r tsx/cjs scripts/tests/form-approval-prefill.test.ts && node -r tsx/cjs scripts/tests/lda-logo-api.test.ts && node -r tsx/cjs scripts/tests/form-upload.test.ts && node -r tsx/cjs scripts/tests/lda-form-create.test.ts && node -r tsx/cjs scripts/tests/geocode-address.test.ts && node -r tsx/cjs scripts/tests/primary-form.test.ts && node -r tsx/cjs scripts/tests/form-tree.test.ts && node -r tsx/cjs scripts/tests/form-category.test.ts && node -r tsx/cjs scripts/tests/report-rules.test.ts && node -r tsx/cjs scripts/tests/quarter-forms.test.ts && node -r tsx/cjs scripts/tests/approved-amount.test.ts && node -r tsx/cjs scripts/tests/changes-requested.test.ts && node -r tsx/cjs scripts/tests/dashboard.test.ts && node -r tsx/cjs scripts/tests/dashboard-narrative.test.ts",
     "postinstall": "prisma generate",
     "next-build": "npx prisma generate && next build"
   },

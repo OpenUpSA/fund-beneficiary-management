@@ -4,7 +4,7 @@
 const DAY_MS = 24 * 60 * 60 * 1000
 
 // A parent in one of these statuses never gets new reports
-const BLOCKED_STATUSES = ["Draft", "Rejected", "Paused"]
+const BLOCKED_STATUSES = ["Draft", "Rejected", "Paused", "ChangesRequested"]
 // Statuses after approval: reaching them counts as having passed any trigger
 const APPROVED_STATUSES = ["Approved", "Underway"]
 
@@ -62,6 +62,21 @@ export function triggerReached(status: { id: number; label: string }, triggerSta
   if (BLOCKED_STATUSES.includes(status.label) && status.id !== triggerStatusId) return false
   if (APPROVED_STATUSES.includes(status.label)) return true
   return triggerStatusId !== null && status.id === triggerStatusId
+}
+
+/**
+ * A periodic report that waits for approval but whose period ended before the
+ * parent was approved (or before today, if it isn't approved yet). It is never
+ * created, so a grant approved late doesn't get a pile of overdue reports.
+ * Changing it by hand brings it back.
+ */
+export function isPastReport(
+  row: { status: string; period: number | null; edited: boolean; triggerStatusId: number | null; periodEnd: Date },
+  approved: Date | null,
+  today: Date,
+): boolean {
+  if (row.status !== "PLANNED" || !row.period || row.edited || row.triggerStatusId !== null) return false
+  return new Date(row.periodEnd) < utcDay(approved ?? today)
 }
 
 export interface ReportPeriod {
