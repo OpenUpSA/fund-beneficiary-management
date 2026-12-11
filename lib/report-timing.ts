@@ -64,6 +64,21 @@ export function triggerReached(status: { id: number; label: string }, triggerSta
   return triggerStatusId !== null && status.id === triggerStatusId
 }
 
+/**
+ * A periodic report that waits for approval but whose period ended before the
+ * parent was approved (or before today, if it isn't approved yet). It is never
+ * created, so a grant approved late doesn't get a pile of overdue reports.
+ * Changing it by hand brings it back.
+ */
+export function isPastReport(
+  row: { status: string; period: number | null; edited: boolean; triggerStatusId: number | null; periodEnd: Date },
+  approved: Date | null,
+  today: Date,
+): boolean {
+  if (row.status !== "PLANNED" || !row.period || row.edited || row.triggerStatusId !== null) return false
+  return new Date(row.periodEnd) < utcDay(approved ?? today)
+}
+
 export interface ReportPeriod {
   /** 1-based */
   index: number

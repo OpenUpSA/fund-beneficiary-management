@@ -110,6 +110,14 @@ when none would):
   period is planned over them. (So switching quarterly → half-yearly mid-year keeps the past quarter
   and skips a half-year that would overlap it.)
 
+**A grant approved late doesn't get old reports.** A periodic report waiting
+for approval isn't created if its period ended before the form was approved
+(e.g. a grant approved in October gets no Q1–Q2 reports). The Reports dialog
+shows these as **Past** (for a form not approved yet: periods that have already
+ended). Changing a past report by hand brings it back: it's created on the next
+run. Reports with another trigger status, one-off reports, and forms approved
+before approval dates were saved still catch up as before.
+
 A newly planned report that is already open (e.g. attaching a report to a grant
 that's already approved) is created by the next daily run, or Admin → Reports →
 Run now.

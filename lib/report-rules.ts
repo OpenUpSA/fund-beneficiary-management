@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client"
 import prisma from "@/db"
 import { FREQUENCY_OPTIONS, REPORT_RULE_LIMITS, type ReportRuleNumberField } from "@/lib/report-rule-format"
-import { addDays, effectiveTiming, plannedRows, triggerReached, utcDay } from "@/lib/report-timing"
+import { addDays, effectiveTiming, isPastReport, plannedRows, triggerReached, utcDay } from "@/lib/report-timing"
 import { autoFormTitle } from "@/lib/form-tree"
 import { normalizeToUtcDay } from "@/lib/form-period-dates"
 
@@ -322,17 +322,24 @@ async function dueRows(today: Date, parentFormId?: number) {
       label: true,
       parentFormId: true,
       triggerStatusId: true,
+      period: true,
+      periodEnd: true,
+      status: true,
+      edited: true,
       reportCategory: { select: { label: true } },
-      parentForm: { select: { title: true, formStatus: { select: { id: true, label: true } } } },
+      parentForm: { select: { title: true, approved: true, formStatus: { select: { id: true, label: true } } } },
     },
     orderBy: [{ opensOn: "asc" }, { id: "asc" }],
   })
-  return rows.filter((row) => triggerReached(row.parentForm.formStatus, row.triggerStatusId))
+  // Without an approval date it can't tell what was past, so it catches up as before
+  return rows.filter((row) => triggerReached(row.parentForm.formStatus, row.triggerStatusId) &&
+    !(row.parentForm.approved && isPastReport(row, row.parentForm.approved, today)))
 }
 
 /**
  * Create every planned report whose opening date has passed and whose parent has
- * reached its trigger. Safe to run any number of times: missed days are caught up
+ * reached its trigger, except periods that ended before the parent was approved
+ * (isPastReport). Safe to run any number of times: missed days are caught up
  * and nothing is created twice: reports made by hand are matched first. Pass `parentFormId` to look at one parent only.
  */
 export async function generateDueReports(today: Date, parentFormId?: number): Promise<GenerationResult> {

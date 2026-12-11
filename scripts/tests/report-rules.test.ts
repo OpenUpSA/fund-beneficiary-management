@@ -545,6 +545,33 @@ async function main() {
     assert.equal((await lib.generateDueReports(d("2026-10-20"))).created, 0, "Running twice creates nothing new")
   }
 
+  // A grant approved late: quarters that ended before approval are past and never created,
+  // unless changed by hand; reports waiting for another status are still caught up
+  {
+    const late = { formStatusId: STATUS.Approved.id, approved: new Date("2026-10-05T08:00:00.000Z") }
+    const { lib, db } = load({ forms: [grantForm(115, late)], links: [narrativeLink] })
+    await lib.planReports(115)
+    const [q1, q2, q3] = rowsOf(db, 115)
+    const isPast = lib.isPastReport as (row: Row, approved: Date | null, today: Date) => boolean
+    assert.equal(isPast(q1, late.approved, d("2026-10-20")), true)
+    assert.equal(isPast(q3, late.approved, d("2026-10-20")), false)
+    assert.equal(isPast(q2, null, d("2026-10-20")), true, "Not approved yet: past if it has already ended")
+    assert.equal(isPast(q3, null, d("2027-01-05")), true)
+    assert.equal(isPast({ ...q2, edited: true }, late.approved, d("2026-10-20")), false)
+    assert.equal(isPast({ ...q1, status: "CREATED" }, late.approved, d("2026-10-20")), false)
+    assert.equal(isPast({ ...q1, triggerStatusId: STATUS.UnderReview.id }, late.approved, d("2026-10-20")), false, "Waits for submission, not approval")
+    assert.equal(isPast({ ...q1, period: 0 }, late.approved, d("2026-10-20")), false, "One-off reports are never past")
+    Object.assign(q2, { edited: true })
+    const run = await lib.generateDueReports(d("2026-10-20"))
+    same(db.forms.filter((f) => f.linkedFormId === 115).map((f) => f.title), ["Narrative Report 2026 – Q2 2026"], "Q1 ended before approval; Q2 was changed by hand")
+    same(rowsOf(db, 115).map((r) => r.status), ["PLANNED", "CREATED", "PLANNED", "PLANNED"])
+    assert.equal(run.created, 1)
+    // A run on the approval day itself still creates a quarter that ends that day
+    const onTime = load({ forms: [grantForm(117, { formStatusId: STATUS.Approved.id, approved: new Date("2026-06-30T09:00:00.000Z") })], links: [narrativeLink] })
+    await onTime.lib.planReports(117)
+    assert.equal((await onTime.lib.generateDueReports(d("2026-10-20"))).created, 2, "Approved on Q1's last day: Q1 and Q2 are created")
+  }
+
   // Parents that haven't reached the trigger get nothing; skipped reports are never created
   {
     const { lib, db } = load({

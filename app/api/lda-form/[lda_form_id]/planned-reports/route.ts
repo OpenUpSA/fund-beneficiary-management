@@ -3,6 +3,7 @@ import prisma from "@/db"
 import { getServerSession } from "next-auth"
 import { NEXT_AUTH_OPTIONS } from "@/lib/auth"
 import { permissions } from "@/lib/permissions"
+import { isPastReport } from "@/lib/report-timing"
 
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
@@ -21,7 +22,10 @@ export async function GET(_req: NextRequest, { params }: { params: { lda_form_id
     return NextResponse.json({ error: "Form not found" }, { status: 404 })
   }
 
-  const rows = await prisma.plannedReport.findMany({
+  const [parent, rows] = await Promise.all([prisma.localDevelopmentAgencyForm.findUnique({
+    where: { id: formId },
+    select: { approved: true, formStatus: { select: { label: true } } },
+  }), prisma.plannedReport.findMany({
     where: { parentFormId: formId },
     orderBy: [{ periodStart: "asc" }, { period: "asc" }, { id: "asc" }],
     include: {
@@ -29,6 +33,12 @@ export async function GET(_req: NextRequest, { params }: { params: { lda_form_id
       triggerStatus: { select: { id: true, label: true } },
       reportForm: { select: { id: true, title: true, localDevelopmentAgencyId: true, formStatus: { select: { label: true } } } },
     },
-  })
-  return NextResponse.json(rows)
+  })])
+  // An approved form with no approval date (older data) catches up as before, so nothing is past
+  const approvedWithoutDate = parent?.approved == null && ["Approved", "Underway"].includes(parent?.formStatus.label ?? "")
+  const today = new Date()
+  return NextResponse.json(rows.map((row) => ({
+    ...row,
+    past: !approvedWithoutDate && isPastReport(row, parent?.approved ?? null, today),
+  })))
 }
