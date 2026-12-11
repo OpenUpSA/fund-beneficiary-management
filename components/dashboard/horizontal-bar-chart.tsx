@@ -10,6 +10,8 @@ interface BarItem {
   short?: string
   icon?: string
   count: number
+  /** A second value stacked after the first, e.g. "submitted / outstanding". */
+  second?: number
 }
 
 interface HorizontalBarChartProps {
@@ -18,15 +20,17 @@ interface HorizontalBarChartProps {
   items: BarItem[]
   maxItems?: number
   showIcons?: boolean
+  /** Explains the two values, e.g. "Approved / awaiting review". */
+  legend?: string
 }
 
 // The largest value fills to this fraction of the track; the track itself spans
 // the full width and the fill overlays it.
 const MAX_BAR_WIDTH = 80
 
-export function HorizontalBarChart({ title, icon: Icon, items, maxItems = 10, showIcons = false }: HorizontalBarChartProps) {
+export function HorizontalBarChart({ title, icon: Icon, items, maxItems = 10, showIcons = false, legend }: HorizontalBarChartProps) {
   const displayItems = items.slice(0, maxItems)
-  const maxCount = Math.max(...displayItems.map(item => item.count), 1)
+  const maxCount = Math.max(...displayItems.map(item => item.count + (item.second ?? 0)), 1)
 
   return (
     <Card className="bg-white">
@@ -35,6 +39,7 @@ export function HorizontalBarChart({ title, icon: Icon, items, maxItems = 10, sh
           <CardTitle className="text-sm font-medium">{title}</CardTitle>
           {Icon && <Icon className="h-5 w-5 text-muted-foreground" />}
         </div>
+        {legend && <p className="text-xs text-muted-foreground">{legend}</p>}
       </CardHeader>
       <CardContent className="pt-0">
         <div className="space-y-2">
@@ -64,8 +69,14 @@ export function HorizontalBarChart({ title, icon: Icon, items, maxItems = 10, sh
                     className={`absolute inset-y-0 left-0 bg-slate-200 rounded-[2px] ${item.count > 0 ? "border-r-2 border-slate-700" : ""}`}
                     style={{ width: `${(item.count / maxCount) * MAX_BAR_WIDTH}%` }}
                   />
+                  {item.second !== undefined && item.second > 0 && (
+                    <div
+                      className="absolute inset-y-0 bg-amber-100 border-r-2 border-amber-500"
+                      style={{ left: `${(item.count / maxCount) * MAX_BAR_WIDTH}%`, width: `${(item.second / maxCount) * MAX_BAR_WIDTH}%` }}
+                    />
+                  )}
                   <div className="absolute inset-y-0 left-0 flex items-center px-3">
-                    <span className="text-sm font-medium text-gray-700">{item.count}</span>
+                    <span className="text-sm font-medium text-gray-700">{item.second === undefined ? item.count : `${item.count} / ${item.second}`}</span>
                   </div>
                 </div>
               </div>

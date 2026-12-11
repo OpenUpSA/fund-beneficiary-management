@@ -21,6 +21,7 @@ assert.deepEqual(statusChangeData("Approved", 7, now), { approved: now, approved
 assert.deepEqual(statusChangeData("Draft", 7, now), { approved: null, approvedById: null, submitted: undefined })
 
 assert.equal(statusDisplay("ChangesRequested"), "Changes requested")
+assert.equal(statusDisplay("UnderReview"), "Under review")
 assert.equal(statusDisplay("Approved"), "Approved")
 
 console.log("changes-requested: all assertions passed")

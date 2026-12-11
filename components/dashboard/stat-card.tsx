@@ -9,9 +9,11 @@ interface StatCardProps {
   value: string | number
   icon?: LucideIcon
   format?: "number" | "currency"
+  /** A short line under the value, e.g. "of 50 LDAs in scope". */
+  detail?: string
 }
 
-export function StatCard({ title, value, icon: Icon, format = "number" }: StatCardProps) {
+export function StatCard({ title, value, icon: Icon, format = "number", detail }: StatCardProps) {
   const formattedValue = format === "currency"
     ? formatRand(Number(value))
     : typeof value === "number" ? value.toLocaleString("en-ZA") : value
@@ -24,6 +26,7 @@ export function StatCard({ title, value, icon: Icon, format = "number" }: StatCa
           {Icon && <Icon className="h-5 w-5 text-muted-foreground" />}
         </div>
         <p className="text-3xl font-bold mt-2">{formattedValue}</p>
+        {detail && <p className="text-xs text-muted-foreground mt-1">{detail}</p>}
       </CardContent>
     </Card>
   )

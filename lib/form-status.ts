@@ -20,6 +20,6 @@ export function statusChangeData(label: string, userId: number, now: Date): {
   return { approved: null, approvedById: null }
 }
 
-/** A status as people read it: "ChangesRequested" -> "Changes requested". Other labels as they are. */
+/** A status as people read it: "ChangesRequested" -> "Changes requested", "UnderReview" -> "Under review". Others as they are. */
 export const statusDisplay = (label: string): string =>
-  label === CHANGES_REQUESTED ? "Changes requested" : label
+  label === CHANGES_REQUESTED ? "Changes requested" : label === "UnderReview" ? "Under review" : label
