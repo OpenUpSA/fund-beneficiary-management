@@ -280,16 +280,24 @@ export async function DELETE(req: NextRequest, { params }: { params: { lda_id: s
 
     // Use transaction to ensure all deletions succeed or fail together
     await prisma.$transaction(async (tx) => {
-      // 1. Delete many-to-many relations first
+      // 1. Clear the many-to-many focus areas
       await tx.localDevelopmentAgency.update({
         where: { id: ldaId },
         data: {
-          focusAreas: { set: [] },
-          contacts: { set: [] }
+          focusAreas: { set: [] }
         }
       })
 
-      // 2. Delete related records with foreign keys
+      // 2. Delete related records with foreign keys. Contacts and fund links
+      // require an LDA, so they are deleted rather than disconnected.
+      await tx.contact.deleteMany({
+        where: { localDevelopmentAgencyId: ldaId }
+      })
+
+      await tx.fundLocalDevelopmentAgency.deleteMany({
+        where: { localDevelopmentAgencyId: ldaId }
+      })
+
       await tx.localDevelopmentAgencyForm.deleteMany({
         where: { localDevelopmentAgencyId: ldaId }
       })
