@@ -108,6 +108,7 @@ async function main() {
         ["Overdue", "TriangleAlert"],
         ["Paused", "Pause"],
         ["Rejected", "X"],
+        ["ChangesRequested", "MessageSquareWarning"],
       ].map(async ([label, icon]) => [label, await prisma.formStatus.create({ data: { label, icon } })] as const),
     ),
   )

@@ -1,4 +1,5 @@
 // Run with: node -r tsx/cjs scripts/tests/form-approval-prefill.test.ts
+import * as formStatus from "../../lib/form-status"
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { runInNewContext } from "node:vm"
@@ -169,6 +170,7 @@ async function request(options: {
     },
     "@/lib/template-placeholders": {},
     "@/lib/currency": { parseAmount: Number },
+    "@/lib/form-status": formStatus,
   }
   dependencies["@/lib/lda-form-prefill"] = loadModule("lib/lda-form-prefill.ts", dependencies)
   dependencies["@/lib/number-input"] = loadModule("lib/number-input.ts", dependencies)

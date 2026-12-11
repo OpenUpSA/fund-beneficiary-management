@@ -1,4 +1,5 @@
 "use client"
+import { canEditAnswers, statusDisplay } from "@/lib/form-status"
 import { useForm, Controller } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
@@ -312,19 +313,19 @@ export default function LDAFormDetailView({ ldaForm, dataChanged }: LDAFormDetai
                   </span>
                 )}
                 {ldaForm.formStatus?.label && (
-                  <span>Status: <strong className="text-foreground">{ldaForm.formStatus.label}</strong></span>
+                  <span>Status: <strong className="text-foreground">{statusDisplay(ldaForm.formStatus.label)}</strong></span>
                 )}
               </div>
             )}
           </div>
           <div className="flex gap-2 justify-end items-center">
-            {ldaForm.formStatus?.label === "Draft" && !isEditing && canFill && (
+            {canEditAnswers(ldaForm.formStatus?.label) && !isEditing && canFill && (
               <Button onClick={() => setIsEditing(true)}>
                 <PenLine className="h-4 w-4" />
                 <span>Edit form</span>
               </Button>
             )}
-            {ldaForm.formStatus?.label === "Draft" && !isEditing && canFill && (
+            {canEditAnswers(ldaForm.formStatus?.label) && !isEditing && canFill && (
               <Button
                 onClick={submitForm}
                 disabled={!isFormValid}
@@ -486,6 +487,7 @@ export default function LDAFormDetailView({ ldaForm, dataChanged }: LDAFormDetai
                           <SelectItem key="draft" value="Draft">Draft</SelectItem>
                           <SelectItem key="under_review" value="UnderReview">Under Review</SelectItem>
                           <SelectItem key="paused" value="Paused">Paused</SelectItem>
+                          <SelectItem key="changes_requested" value="ChangesRequested">Changes requested</SelectItem>
                           <SelectItem key="approved" value="Approved">Approved</SelectItem>
                           <SelectItem key="rejected" value="Rejected">Rejected</SelectItem>
                         </SelectContent>

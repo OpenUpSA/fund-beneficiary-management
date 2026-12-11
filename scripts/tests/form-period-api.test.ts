@@ -1,4 +1,5 @@
 // Run with: node -r tsx/cjs scripts/tests/form-period-api.test.ts
+import * as formStatus from "../../lib/form-status"
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { runInNewContext } from "node:vm"
@@ -32,6 +33,7 @@ async function request(canApprove = true, failSave = false) {
     "@/lib/lda-form-prefill": {},
     "@/lib/template-placeholders": {},
     "@/lib/currency": { parseAmount: Number },
+    "@/lib/form-status": formStatus,
     // Date edits are not status changes: reports must be left alone
     // Date edits re-plan the form's reports but aren't status changes
     "@/lib/report-rules": {

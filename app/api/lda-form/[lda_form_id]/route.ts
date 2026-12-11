@@ -17,6 +17,7 @@ import { revalidateTag } from "next/cache";
 import { applyStatusReports, recalculateReports } from "@/lib/report-rules";
 import { refreshTitles } from "@/lib/form-title";
 import { placeForm, primaryOverlapError } from "@/lib/primary-form";
+import { statusChangeData } from "@/lib/form-status";
 
 
 export const dynamic = "force-dynamic"
@@ -303,17 +304,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { lda_form_i
         updateData.formStatusId = formStatus.id;
       }
 
-      if (data.formStatusLabel === "Approved") {
-        updateData.approved = new Date();
-        updateData.approvedById = parseInt(user.id, 10);
-      } else {
-        updateData.approved = null;
-        updateData.approvedById = null;
-      }
-
-      if (data.formStatusLabel === "Draft") {
-        updateData.submitted = undefined;
-      }
+      Object.assign(updateData, statusChangeData(data.formStatusLabel, parseInt(user.id, 10), new Date()));
     }
     
     // Process other fields

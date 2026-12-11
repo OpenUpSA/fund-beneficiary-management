@@ -1,4 +1,5 @@
 // Run with: node -r tsx/cjs scripts/tests/approved-amount.test.ts
+import * as formStatus from "../../lib/form-status"
 import assert from "node:assert/strict"
 import * as currency from "../../lib/currency"
 import { readFileSync } from "node:fs"
@@ -28,6 +29,7 @@ async function patchAmount(amount: unknown) {
     "@/lib/form-title": unused,
     "@/lib/primary-form": unused,
     "@/lib/currency": currency,
+    "@/lib/form-status": formStatus,
     "@/db": { default: { localDevelopmentAgencyForm: {
       findUnique: async () => ({ localDevelopmentAgencyId: 1, formTemplate: { approveRoles: [], category: null } }),
       update: async ({ data }: { data: { amount: unknown } }) => {

@@ -4,7 +4,7 @@
 const DAY_MS = 24 * 60 * 60 * 1000
 
 // A parent in one of these statuses never gets new reports
-const BLOCKED_STATUSES = ["Draft", "Rejected", "Paused"]
+const BLOCKED_STATUSES = ["Draft", "Rejected", "Paused", "ChangesRequested"]
 // Statuses after approval: reaching them counts as having passed any trigger
 const APPROVED_STATUSES = ["Approved", "Underway"]
 
