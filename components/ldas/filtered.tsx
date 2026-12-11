@@ -86,14 +86,22 @@ export const FilteredLDAs: React.FC<FilteredLDAsProps> = ({
     () => programmeOfficers.map(({ id, name }) => ({ id: String(id), label: name })),
     [programmeOfficers]
   )
+  // Only the funds the listed LDAs are linked to
+  const fundOptions = useMemo<FilterOption[]>(() => {
+    const funds = new Map<number, string>()
+    for (const lda of ldas) for (const { fund } of lda.fundLocalDevelopmentAgencies ?? []) funds.set(fund.id, fund.name)
+    return Array.from(funds, ([id, name]) => ({ id: String(id), label: name }))
+      .sort((a, b) => a.label.localeCompare(b.label))
+  }, [ldas])
 
   const filterConfigs = useMemo(() => ([
+    { type: 'fund', label: 'Fund', options: fundOptions },
     { type: 'status', label: 'Status', options: statusOptions },
     { type: 'stage', label: 'Stage', options: stageOptions },
     { type: 'location', label: 'Province', options: locationOptions },
     { type: 'focus', label: 'Focus area', options: focusOptions },
     { type: 'po', label: 'PO', options: poOptions },
-  ]), [statusOptions, stageOptions, locationOptions, focusOptions, poOptions])
+  ]), [fundOptions, statusOptions, stageOptions, locationOptions, focusOptions, poOptions])
 
   const handleSort = useCallback((column: SortableColumn) => {
     setSortColumn(prev => {
@@ -140,6 +148,7 @@ export const FilteredLDAs: React.FC<FilteredLDAsProps> = ({
     const stageSel = sel('stage')
     const statusSel = sel('status')
     const poSel = sel('po')
+    const fundSel = sel('fund')
 
     let result = ldasIndexed.filter(lda => {
       if (deferredSearch && !lda._lcName.includes(deferredSearch.toLowerCase())) return false
@@ -150,7 +159,10 @@ export const FilteredLDAs: React.FC<FilteredLDAsProps> = ({
       const statusMatch = !statusSel.length || statusSel.includes(lda.organisationStatus)
       const poMatch = !poSel.length || (lda.programmeOfficerId && poSel.includes(String(lda.programmeOfficerId)))
 
-      return focusMatch && locMatch && stageMatch && statusMatch && poMatch
+      const fundMatch = !fundSel.length ||
+        (lda.fundLocalDevelopmentAgencies ?? []).some(({ fund }) => fundSel.includes(String(fund.id)))
+
+      return focusMatch && locMatch && stageMatch && statusMatch && poMatch && fundMatch
     })
 
     if (sortColumn && sortDirection) {
