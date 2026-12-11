@@ -7,6 +7,7 @@ import { NEXT_AUTH_OPTIONS } from "@/lib/auth"
 import { permissions } from "@/lib/permissions"
 import { createPasswordResetToken } from "@/lib/token"
 import { sendSetPasswordEmail } from "@/lib/email"
+import { passwordStatus, PASSWORD_TOKEN_SELECT } from "@/lib/password-status"
 
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
@@ -26,6 +27,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: `Unknown role '${roleParam}'` }, { status: 400 });
   }
   const role = roleParam as Role | null
+  // Password status is only for the admin Users page
+  const withPasswordStatus = permissions.isAdmin(user)
 
   const records = await prisma.user.findMany(
     {
@@ -53,11 +56,15 @@ export async function GET(req: NextRequest) {
               }
             }
           }
-        }
+        },
+        passwordResetTokens: PASSWORD_TOKEN_SELECT,
       }
     }
   )
-  return NextResponse.json(records)
+
+  return NextResponse.json(records.map(({ passwordResetTokens, ...record }) =>
+    withPasswordStatus ? { ...record, ...passwordStatus(passwordResetTokens) } : record
+  ))
 }
 
 export async function POST(req: NextRequest) {
