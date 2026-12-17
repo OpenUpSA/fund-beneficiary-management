@@ -6,6 +6,7 @@ import { toast } from "sonner"
 import { AlertTriangleIcon, ChevronDownIcon, ChevronRightIcon, FileClockIcon, FolderTreeIcon, PencilIcon, PlusIcon, Trash2Icon, XIcon } from "lucide-react"
 import { format } from "date-fns"
 import { Link } from "@/i18n/routing"
+import { StatusBadge } from "@/components/ui/status-badge"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
@@ -309,9 +310,7 @@ function CategoryNode({
                           <div className="flex flex-wrap items-center gap-2">
                             <Link href={`/dashboard/form-templates/${t.id}`} className="font-medium hover:underline">{t.name}</Link>
                             <Badge variant="outline" className="font-normal">{formTemplateTypeLabel(t.templateType)}</Badge>
-                            <Badge variant={t.active ? "outline" : "secondary"} className="font-normal">
-                              {t.active ? "Active" : "Inactive"}
-                            </Badge>
+                            <StatusBadge status={t.active ? "Active" : "Inactive"} className="font-normal" />
                             {t.id === inUseId && <Badge className="font-normal">Used for new reports</Badge>}
                           </div>
                           {t.description && <p className="line-clamp-2 text-muted-foreground">{t.description}</p>}

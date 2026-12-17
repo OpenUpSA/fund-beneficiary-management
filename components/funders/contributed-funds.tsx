@@ -5,6 +5,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import React, { useCallback, useMemo, useState, useDeferredValue } from "react"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ChevronsUpDownIcon, ChevronUpIcon, ChevronDownIcon, MoreHorizontal, Pencil, Trash2 } from "lucide-react"
+import { StatusBadge } from "@/components/ui/status-badge"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
@@ -283,23 +284,7 @@ export const ContributedFunds: React.FC<ContributedFundsProps> = ({
           <span className="text-nowrap">{formatRand(Number(ff.amount))}</span>
         </TableCell>
         <TableCell className="p-3">
-          <Badge 
-            variant="outline"
-            className={
-              ff.fund.fundingStatus === 'Active' ? 'bg-green-50 text-green-700 border-green-200' :
-              ff.fund.fundingStatus === 'Paused' ? 'bg-yellow-50 text-yellow-700 border-yellow-200' :
-              ff.fund.fundingStatus === 'Cancelled' ? 'bg-red-50 text-red-700 border-red-200' :
-              'bg-gray-50 text-gray-700 border-gray-200'
-            }
-          >
-            <span className={`w-2 h-2 rounded-full mr-2 ${
-              ff.fund.fundingStatus === 'Active' ? 'bg-green-500' :
-              ff.fund.fundingStatus === 'Paused' ? 'bg-yellow-500' :
-              ff.fund.fundingStatus === 'Cancelled' ? 'bg-red-500' :
-              'bg-gray-500'
-            }`}></span>
-            {ff.fund.fundingStatus}
-          </Badge>
+          <StatusBadge status={ff.fund.fundingStatus} />
         </TableCell>
         <TableCell className="p-3">
           <div className="flex items-center space-x-1">

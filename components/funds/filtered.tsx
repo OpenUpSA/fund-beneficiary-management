@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input"
 import { Card, CardContent } from "@/components/ui/card"
 import { useCallback, useDeferredValue, useMemo, useState, startTransition, useEffect } from "react"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
+import { StatusBadge } from "@/components/ui/status-badge"
 import { Badge } from "../ui/badge";
 import Link from "next/link";
 import { LimitedFundModel } from "@/types/models";
@@ -255,17 +256,7 @@ export const FilteredFunds: React.FC<FilteredFundsProps> = ({ funds, navigatedFr
       <TableCell className="p-3">{fund.fundLocalDevelopmentAgencies.length || 0}</TableCell>
       <TableCell className="p-3">{fund.fundFunders.length || 0}</TableCell>
       <TableCell className="p-3">
-        <Badge 
-          variant="outline" 
-          className={`${
-            fund.fundingStatus === 'Active' ? 'bg-green-50 text-green-700 border-green-200' :
-            fund.fundingStatus === 'Paused' ? 'bg-orange-50 text-orange-700 border-orange-200' :
-            fund.fundingStatus === 'Cancelled' ? 'bg-gray-50 text-gray-700 border-gray-200' :
-            'bg-blue-50 text-blue-700 border-blue-200'
-          }`}
-        >
-          {fund.fundingStatus}
-        </Badge>
+        <StatusBadge status={fund.fundingStatus} fallback="bg-blue-50 text-blue-700 border-blue-200" />
       </TableCell>
       {selectedFundType === 'project' && (
         <TableCell className="p-3">

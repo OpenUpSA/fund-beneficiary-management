@@ -7,6 +7,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import React, { useCallback, useMemo, useState, useDeferredValue, startTransition } from "react"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table"
 import { ChevronsUpDownIcon, ChevronUpIcon, ChevronDownIcon, MoreHorizontal, Pencil, Trash2, AlertCircle } from "lucide-react"
+import { StatusBadge } from "@/components/ui/status-badge"
 import { Badge } from "@/components/ui/badge"
 import Link from "next/link"
 import { DynamicIcon } from "@/components/dynamicIcon"
@@ -237,17 +238,7 @@ export const FilteredFunders: React.FC<FilteredFundersProps> = ({ funders, navig
         </TableCell>
         <TableCell className="p-3">
           {funder.fundingStatus && (
-            <Badge 
-              variant="outline" 
-              className={`${
-                funder.fundingStatus === 'Active' ? 'bg-green-50 text-green-700 border-green-200' :
-                funder.fundingStatus === 'Paused' ? 'bg-orange-50 text-orange-700 border-orange-200' :
-                funder.fundingStatus === 'Cancelled' ? 'bg-gray-50 text-gray-700 border-gray-200' :
-                'bg-blue-50 text-blue-700 border-blue-200'
-              }`}
-            >
-              {funder.fundingStatus}
-            </Badge>
+            <StatusBadge status={funder.fundingStatus} fallback="bg-blue-50 text-blue-700 border-blue-200" />
           )}
         </TableCell>
         <TableCell className="p-3">
