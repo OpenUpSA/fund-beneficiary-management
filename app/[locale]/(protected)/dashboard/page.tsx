@@ -4,6 +4,7 @@ import { NEXT_AUTH_OPTIONS } from "@/lib/auth"
 import { redirect } from "next/navigation"
 import { permissions } from "@/lib/permissions"
 import { DashboardContent } from "@/components/dashboard/dashboard-content"
+import { BreadcrumbNav } from "@/components/ui/breadcrumb-nav"
 import { LDA_TERMINOLOGY } from "@/constants/lda"
 import * as Sentry from '@sentry/nextjs'
 import type { Metadata } from 'next'
@@ -34,7 +35,7 @@ export default async function Page() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold mb-6">Dashboard</h1>
+      <BreadcrumbNav className="mb-4 print:hidden" links={[{ label: "Dashboard", isCurrent: true }]} />
       <DashboardContent />
     </div>
   )

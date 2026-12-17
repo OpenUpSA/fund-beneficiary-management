@@ -3,7 +3,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { LucideIcon } from "lucide-react"
 
-interface BarItem {
+export interface BarItem {
   label: string
   /** Kept for callers that pass it; the full label is always shown. */
   short?: string
@@ -34,7 +34,7 @@ export function HorizontalBarChart({ title, icon: Icon, items, maxItems = 10, le
   const width = (n: number) => `${(n / maxCount) * 100}%`
 
   return (
-    <Card className="bg-white">
+    <Card className="bg-white break-inside-avoid print:shadow-none [print-color-adjust:exact] [-webkit-print-color-adjust:exact]">
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between gap-2">
           <CardTitle className="text-base font-semibold tracking-tight">{title}</CardTitle>

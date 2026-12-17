@@ -16,7 +16,7 @@ export default async function Layout({ children }: Readonly<{
     <>
       <SidebarProvider>
         <Nav />
-        <main className="p-4 w-full">
+        <main className="p-4 w-full min-w-0">
           {children}
         </main>
       </SidebarProvider>
