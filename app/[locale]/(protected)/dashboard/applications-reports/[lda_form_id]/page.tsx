@@ -20,6 +20,7 @@ import { NotebookPenIcon } from "lucide-react"
 import * as Sentry from '@sentry/nextjs'
 import type { Metadata } from 'next'
 import { LDA_TERMINOLOGY } from "@/constants/lda"
+import { buildLayoutContext } from "@/lib/layout-context"
 
 interface FormTemplatePageProps {
   params: { lda_form_id: string, locale: string }
@@ -65,6 +66,11 @@ export default async function Page({ params, searchParams }: FormTemplatePagePro
   const session = await getServerSession(NEXT_AUTH_OPTIONS)
   const canFill = canFillForm(session?.user ?? null, ldaForm.formTemplate.fillRoles)
   const formTemplates: FormTemplateWithRelations[] = await fetchFormTemplates()
+  const layoutContext = await buildLayoutContext(
+    session?.user ?? null,
+    ldaForm.formTemplate.form as unknown as Form | null,
+    ldaForm,
+  )
 
   let breadcrumbLinks: BreadcrumbLink[] = [
     { label: "Applications & Reports", href: "/dashboard/applications-reports" },
@@ -97,6 +103,7 @@ export default async function Page({ params, searchParams }: FormTemplatePagePro
                 title={ldaForm.title}
                 form={ldaForm.formTemplate.form as unknown as Form}
                 formData={ldaForm.formData as Record<string, string>}
+                context={layoutContext}
               />
             )}
             {canFill && (

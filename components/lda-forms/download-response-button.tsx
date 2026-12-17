@@ -3,17 +3,18 @@
 import { DownloadIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Form } from "@/types/forms"
-import { buildResponseRows, toCSV, FormData } from "@/lib/form-response-export"
+import { buildResponseRows, toCSV, FormData, LayoutContext } from "@/lib/form-response-export"
 
 interface Props {
   title: string
   form: Form
   formData: FormData
+  context?: LayoutContext
 }
 
-export function DownloadResponseButton({ title, form, formData }: Props) {
+export function DownloadResponseButton({ title, form, formData, context }: Props) {
   const handleDownload = () => {
-    const csv = toCSV(buildResponseRows(form, formData))
+    const csv = toCSV(buildResponseRows(form, formData, context))
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" })
     const url = URL.createObjectURL(blob)
     const a = document.createElement("a")
