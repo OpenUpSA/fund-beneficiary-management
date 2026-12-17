@@ -332,19 +332,24 @@ function FieldTypeTag({ field }: { field: Field }) {
   )
 }
 
+// Print: content flows across pages (no blank pages), but small answers
+// (options, yes/no, dates, files) aren't split and titles stay with what follows.
+const UNSPLIT_TYPES = new Set(["radio", "select", "multiselect", "toggle", "checkbox", "date", "number", "currency", "fileUpload"])
+
 function BulletField({ field, children }: { field: Field; children: React.ReactNode }) {
+  const unsplit = !isCustomLayout(field) && UNSPLIT_TYPES.has(field.type)
   return (
-    <div className="flex gap-3 py-5">
+    <div className={`flex gap-3 py-5 ${unsplit ? "break-inside-avoid" : ""}`}>
       <span className="text-slate-300 mt-1 shrink-0 select-none">•</span>
       <div className="flex-1 min-w-0">
         {field.label && (
-          <p className="text-base text-slate-800 font-semibold leading-snug mb-1">
+          <p className="text-base text-slate-800 font-semibold leading-snug mb-1 break-after-avoid">
             {field.label}
             <FieldTypeTag field={field} />
           </p>
         )}
         {field.description && (
-          <p className="text-sm text-slate-500 mb-3 leading-relaxed" dangerouslySetInnerHTML={{ __html: field.description }} />
+          <p className="text-sm text-slate-500 mb-3 leading-relaxed break-after-avoid" dangerouslySetInnerHTML={{ __html: field.description }} />
         )}
         <div>{children}</div>
       </div>
@@ -456,7 +461,7 @@ function SectionContent({ section, formData, focusAreas, layoutContext }: {
                   const subKey = `${field.name}_${sub.name}`
                   if (!shouldShowField({ ...sub, name: subKey }, formData)) return null
                   return (
-                    <div key={si}>
+                    <div key={si} className="break-inside-avoid">
                       <p className="text-sm text-slate-700 font-semibold">{sub.label}</p>
                       {sub.description && <p className="text-xs text-slate-400 mt-0.5 mb-1" dangerouslySetInnerHTML={{ __html: sub.description }} />}
                       <div className="pl-4 mt-1">
@@ -613,17 +618,17 @@ export default async function FormPreviewPage({ params }: Props) {
             }
             return (
               <div key={si} className="mb-8">
-                <div className="flex items-center gap-3 mb-5">
+                <div className="flex items-center gap-3 mb-5 break-after-avoid">
                   <h2 className="text-base font-bold text-slate-700 shrink-0">
                     {si + 1}.&nbsp;&nbsp;{section.title.toUpperCase()}
                   </h2>
                   <div className="flex-1 border-t border-slate-200" />
                 </div>
                 {section.description && (
-                  <p className="text-sm text-slate-500 mb-4 leading-relaxed" dangerouslySetInnerHTML={{ __html: section.description }} />
+                  <p className="text-sm text-slate-500 mb-4 leading-relaxed break-after-avoid" dangerouslySetInnerHTML={{ __html: section.description }} />
                 )}
                 {section.notice && (
-                  <p className="text-sm text-slate-500 italic mb-4 leading-relaxed">{section.notice}</p>
+                  <p className="text-sm text-slate-500 italic mb-4 leading-relaxed break-after-avoid">{section.notice}</p>
                 )}
                 <SectionContent section={section} formData={formData} focusAreas={focusAreas} layoutContext={layoutContext} />
               </div>

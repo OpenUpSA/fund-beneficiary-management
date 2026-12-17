@@ -10,14 +10,15 @@ function Empty({ text }: { text: string }) {
 function Table({ table }: { table: LayoutTable }) {
   const hasRowLabels = table.rows.some((r) => r.label)
   return (
-    <div className="space-y-1.5 break-inside-avoid">
-      {table.title && <p className="text-sm font-semibold text-slate-700">{table.title}</p>}
+    <div className="space-y-1.5">
+      {table.title && <p className="text-sm font-semibold text-slate-700 break-after-avoid">{table.title}</p>}
       {table.description && <p className="text-xs text-slate-400">{table.description}</p>}
       {table.rows.length === 0 ? (
         <Empty text={table.emptyText ?? "Nothing entered"} />
       ) : (
         <div className="border rounded-md overflow-hidden">
-          <table className="w-full text-sm">
+          {/* Print: tables flow across pages, breaking between rows */}
+          <table className="w-full text-sm [&_tr]:break-inside-avoid">
             <thead className="border-b bg-slate-50">
               <tr>
                 {hasRowLabels && <th className="px-3 py-2" />}
@@ -58,11 +59,11 @@ export function LayoutPreview({ view }: { view: LayoutView }) {
 
   return (
     <div className="space-y-4">
-      {view.headline && <p className="text-sm font-semibold text-slate-700">{view.headline}</p>}
+      {view.headline && <p className="text-sm font-semibold text-slate-700 break-after-avoid">{view.headline}</p>}
       {view.groups.map((group, gi) => (
         <div key={gi} className={group.heading ? "border rounded-md p-4 space-y-3" : "space-y-3"}>
           {group.heading && (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 break-after-avoid">
               {group.badge !== undefined && (
                 <span className="bg-slate-900 text-white min-w-6 h-5 px-1.5 rounded-full flex items-center justify-center text-xs font-semibold">
                   {group.badge}
@@ -72,7 +73,7 @@ export function LayoutPreview({ view }: { view: LayoutView }) {
             </div>
           )}
           {group.notes.map((note, ni) => (
-            <div key={ni}>
+            <div key={ni} className="break-inside-avoid">
               <p className="text-sm font-semibold text-slate-700">{note.label}</p>
               <p className="text-sm text-slate-600 whitespace-pre-wrap">{note.text}</p>
             </div>

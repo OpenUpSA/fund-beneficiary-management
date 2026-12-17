@@ -207,9 +207,10 @@ function ItemFields({ subFields }: { subFields: RepeatableSubField[] }) {
   return (
     <div className="divide-y divide-slate-100">
       {subFields.map((sf, fi) => sf.type === "info" ? (
-        <p key={fi} className="pt-4 pb-1 text-sm font-semibold uppercase tracking-wide text-slate-500">{sf.label}</p>
+        <p key={fi} className="pt-4 pb-1 text-sm font-semibold uppercase tracking-wide text-slate-500 break-after-avoid">{sf.label}</p>
       ) : (
-        <div key={fi} className="py-3">
+        // Print: small answers aren't split; text answers flow across pages
+        <div key={fi} className={`py-3 ${sf.type === "text" || sf.type === "textarea" ? "" : "break-inside-avoid"}`}>
           <p className="text-sm text-slate-700 font-semibold mb-1">{sf.label}</p>
           {sf.description && (
             <p className="text-xs text-slate-400 mb-2 leading-relaxed" dangerouslySetInnerHTML={{ __html: sf.description }} />
@@ -256,7 +257,7 @@ export function RepeatablePreview({ items }: { items: RepeatableItem[] }) {
       <div className="hidden print:block space-y-3">
         {items.map((item) => (
           <div key={item.index} className="border rounded-md p-4">
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3 break-after-avoid">
               {item.title || `Item ${item.index}`}
             </p>
             <ItemFields subFields={item.subFields} />
