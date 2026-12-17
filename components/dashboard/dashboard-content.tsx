@@ -6,7 +6,15 @@ import { FilterBar } from "@/components/ui/filter-bar"
 import type { FilterOption } from "@/components/ui/filter-button"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
-import { FileSpreadsheet, Loader2, Printer } from "lucide-react"
+import { ChevronDown, Download, FileSpreadsheet, Loader2, Printer } from "lucide-react"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { toast } from "sonner"
 import { fundersSpec, fundsSpec, ldasSpec } from "./tabs/core-tabs"
 import { programmeOfficersSpec, reportingSpec, reviewSpec } from "./tabs/report-tabs"
@@ -108,6 +116,13 @@ export function DashboardContent() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
+  // Set when printing starts, not while rendering, so server and browser render the same page
+  const [printedAt, setPrintedAt] = useState("")
+  useEffect(() => {
+    const stamp = () => setPrintedAt(new Date().toLocaleString("en-ZA"))
+    window.addEventListener("beforeprint", stamp)
+    return () => window.removeEventListener("beforeprint", stamp)
+  }, [])
 
   useEffect(() => {
     fetch("/api/dashboard/tabs")
@@ -212,35 +227,55 @@ export function DashboardContent() {
       <div className="hidden print:block space-y-1">
         <h2 className="text-xl font-semibold">{current.label}</h2>
         <p className="text-sm text-muted-foreground">Filters: {filterSummary(current, filters, search) || "None"}</p>
-        <p className="text-sm text-muted-foreground">Printed {new Date().toLocaleString("en-ZA")}</p>
+        {printedAt && <p className="text-sm text-muted-foreground">Printed {printedAt}</p>}
       </div>
 
-      <div className="flex flex-wrap items-start justify-between gap-2 print:hidden">
-      <Tabs value={current.id} onValueChange={setTab}>
-        <TabsList className="bg-gray-100 h-auto flex-wrap justify-start">
-          {tabs.map((t) => (
-            <TabsTrigger key={t.id} value={t.id} className="data-[state=active]:bg-white">{t.label}</TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" className="gap-2" onClick={() => window.print()} disabled={!tabData}
-            title="Print this tab, or choose Save as PDF in the print dialog">
-            <Printer className="h-4 w-4" />
-            PDF
-          </Button>
-          <Button variant="outline" size="sm" className="gap-2" onClick={exportExcel} disabled={exporting}
-            title="Download every tab as an Excel workbook, one sheet a tab">
-            {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSpreadsheet className="h-4 w-4" />}
-            Excel
-          </Button>
-        </div>
+      <div className="flex items-center justify-between gap-4 print:hidden">
+        <h1 className="text-xl md:text-2xl font-semibold">Dashboard</h1>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="sm" className="gap-2" disabled={exporting}>
+              {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+              {exporting ? "Exporting…" : "Export"}
+              <ChevronDown className="h-4 w-4 text-muted-foreground" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-64">
+            <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Export with the current filters</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem className="items-start gap-3 py-2" disabled={!tabData} onSelect={() => window.print()}>
+              <Printer className="mt-0.5 h-4 w-4 text-muted-foreground" />
+              <div className="space-y-0.5">
+                <p className="text-sm font-medium">PDF</p>
+                <p className="text-xs text-muted-foreground">Print or save the {current.label} tab</p>
+              </div>
+            </DropdownMenuItem>
+            <DropdownMenuItem className="items-start gap-3 py-2" onSelect={exportExcel}>
+              <FileSpreadsheet className="mt-0.5 h-4 w-4 text-muted-foreground" />
+              <div className="space-y-0.5">
+                <p className="text-sm font-medium">Excel</p>
+                <p className="text-xs text-muted-foreground">Every tab as its own sheet, with charts</p>
+              </div>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+
+      {/* One row of tabs that scrolls sideways on small screens, as on the other pages' tabs */}
+      <div className="-mx-1 overflow-x-auto px-1 pb-1 print:hidden">
+        <Tabs value={current.id} onValueChange={setTab}>
+          <TabsList className="w-max">
+            {tabs.map((t) => (
+              <TabsTrigger key={t.id} value={t.id} className="text-xs sm:text-sm">{t.label}</TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 print:hidden">
-        <FilterBar onFilterChange={onFilterChange} onResetFilters={onReset} filterConfigs={filterConfigs} activeFilters={filters} />
+        <FilterBar className="flex-wrap" onFilterChange={onFilterChange} onResetFilters={onReset} filterConfigs={filterConfigs} activeFilters={filters} />
         {current.search && (
-          <Input className="h-8 w-56" placeholder="Search funders…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search funders" />
+          <Input className="h-8 w-full sm:w-56" placeholder="Search funders…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search funders" />
         )}
       </div>
 
