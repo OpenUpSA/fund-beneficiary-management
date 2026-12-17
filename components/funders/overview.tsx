@@ -1,5 +1,6 @@
 "use client"
 
+import { StatusBadge } from "@/components/ui/status-badge"
 import { Badge } from "../ui/badge"
 import { Card, CardContent, CardHeader } from "../ui/card"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
@@ -60,17 +61,7 @@ export const Overview: React.FC<Props> = ({ funder, ldaCount = 0 }: Props) => {
           <CardContent className="space-y-4 text-sm">
             <div className="flex justify-between items-center">
               <span className="text-slate-900">Funding status:</span>
-              <Badge 
-                variant="outline" 
-                className={`${
-                  funder.fundingStatus === 'Active' ? 'bg-green-50 text-green-700 border-green-200' :
-                  funder.fundingStatus === 'Paused' ? 'bg-orange-50 text-orange-700 border-orange-200' :
-                  funder.fundingStatus === 'Cancelled' ? 'bg-gray-50 text-gray-700 border-gray-200' :
-                  'bg-blue-50 text-blue-700 border-blue-200'
-                }`}
-              >
-                {funder.fundingStatus}
-              </Badge>
+              <StatusBadge status={funder.fundingStatus} fallback="bg-blue-50 text-blue-700 border-blue-200" />
             </div>
             
             <div className="flex justify-between items-center">

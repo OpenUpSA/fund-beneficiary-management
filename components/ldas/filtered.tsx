@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input"
 import { Card, CardContent } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table"
 import { ChevronsUpDownIcon, ChevronUpIcon, ChevronDownIcon } from "lucide-react"
+import { StatusBadge } from "@/components/ui/status-badge"
 import { Badge } from "../ui/badge"
 import Link from "next/link"
 import { LocalDevelopmentAgencyListItem, UserWithLDAsBasic } from "@/types/models"
@@ -224,7 +225,7 @@ export const FilteredLDAs: React.FC<FilteredLDAsProps> = ({
           <Link href={getLDAlink(lda.id)} prefetch={false}>{lda.name}</Link>
         </TableCell>
         <TableCell className="p-2">
-          <Badge variant="outline">{OrganisationStatus[lda.organisationStatus] ?? lda.organisationStatus}</Badge>
+          <StatusBadge status={OrganisationStatus[lda.organisationStatus] ?? lda.organisationStatus} />
         </TableCell>
         <TableCell className="p-2">
           {lda.developmentStage && <Badge variant="outline">{lda.developmentStage.label}</Badge>}

@@ -65,13 +65,19 @@ export async function POST(req: NextRequest) {
     }
     
     const data = await req.json()
+    // The chosen programme officer; a PO who leaves it empty becomes the LDA's officer,
+    // so they can go on editing the LDA they added
+    const chosenOfficerId = parseInt(data.programmeOfficerId)
+    const programmeOfficerId = Number.isInteger(chosenOfficerId)
+      ? chosenOfficerId
+      : user && permissions.isProgrammeOfficer(user) ? parseInt(user.id) : undefined
     const query = {
       data: {
         name: data.name,
         about: data.about,
-        programmeOfficer: {
-          connect: { id: parseInt(data.programmeOfficerId) }
-        },
+        ...(programmeOfficerId !== undefined && {
+          programmeOfficer: { connect: { id: programmeOfficerId } },
+        }),
         developmentStage: {
           connect: { id: parseInt(data.developmentStageId) }
         },

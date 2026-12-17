@@ -1,5 +1,6 @@
 "use client"
 
+import { StatusBadge } from "@/components/ui/status-badge"
 import { Badge } from "../ui/badge"
 import { Card, CardContent, CardHeader } from "../ui/card"
 import { LocalDevelopmentAgencyFull, FundFull } from "@/types/models"
@@ -96,7 +97,7 @@ export const Overview: React.FC<Props> = ({ lda, funds }: Props) => {
             <CardContent className="space-y-4 text-sm">
               <div className="flex justify-between items-center">
                 <span className="text-slate-900">Funding status:</span>
-                <Badge variant="outline" className="bg-blue-50">{lda.fundingStatus?.label || "Unknown"}</Badge>
+                <StatusBadge status={lda.fundingStatus?.label || "Unknown"} fallback="bg-blue-50" />
               </div>
 
               <div className="flex justify-between items-center">

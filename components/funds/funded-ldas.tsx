@@ -5,7 +5,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import React, { useCallback, useMemo, useState, useDeferredValue } from "react"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ChevronsUpDownIcon, ChevronUpIcon, ChevronDownIcon, MoreHorizontal, Pencil, Trash2 } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { StatusBadge } from "@/components/ui/status-badge"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
 import { format } from "date-fns"
@@ -236,26 +236,6 @@ export const FilteredFundLDAs: React.FC<FilteredFundLDAsProps> = ({
     setActiveFilters({})
   }
 
-  const getStatusBadge = (status: string) => {
-    const statusLower = status.toLowerCase()
-    switch (statusLower) {
-      case 'active':
-        return <Badge variant="default" className="bg-blue-100 text-blue-800 hover:bg-blue-100">
-          <span className="mr-1">▶</span> Active
-        </Badge>
-      case 'paused':
-        return <Badge variant="default" className="bg-yellow-100 text-yellow-800 hover:bg-yellow-100">
-          Paused
-        </Badge>
-      case 'cancelled':
-        return <Badge variant="default" className="bg-red-100 text-red-800 hover:bg-red-100">
-          Cancelled
-        </Badge>
-      default:
-        return <Badge variant="outline">{status}</Badge>
-    }
-  }
-
   const handleDeleteFunding = async () => {
     if (!ldaToDelete) return
 
@@ -430,7 +410,7 @@ export const FilteredFundLDAs: React.FC<FilteredFundLDAsProps> = ({
                           R{fundedLDA?.amount ? Number(fundedLDA.amount).toLocaleString() : 0}
                         </TableCell>
                         <TableCell className="p-3">
-                          {getStatusBadge(fundedLDA.fundingStatus)}
+                          <StatusBadge status={fundedLDA.fundingStatus} />
                         </TableCell>
                         <TableCell className="p-3">
                           {format(new Date(fundedLDA.fundingStart), 'MMM d, yyyy')}

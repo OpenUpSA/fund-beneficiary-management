@@ -3,7 +3,7 @@
 import { useMemo, useState, useCallback } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Badge } from "@/components/ui/badge"
+import { StatusBadge } from "@/components/ui/status-badge"
 import { Link } from "@/i18n/routing"
 import { FilterBar } from "@/components/ui/filter-bar"
 import { FilterOption } from "@/components/ui/filter-button"
@@ -103,9 +103,7 @@ export function FilteredFormTemplates({ formTemplates }: Props) {
                   <TableCell className="text-nowrap">{formTemplateTypeLabel(formTemplate.templateType)}</TableCell>
                   <TableCell className="text-nowrap">{formTemplate.category?.label ?? "—"}</TableCell>
                   <TableCell>
-                    <Badge variant={formTemplate.active ? "default" : "secondary"}>
-                      {formTemplate.active ? "Active" : "Inactive"}
-                    </Badge>
+                    <StatusBadge status={formTemplate.active ? "Active" : "Inactive"} />
                   </TableCell>
                   <TableCell>
                     {formTemplate.localDevelopmentAgencyForms.length}
