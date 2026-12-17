@@ -332,12 +332,13 @@ function FieldTypeTag({ field }: { field: Field }) {
   )
 }
 
-// Print: content flows across pages (no blank pages), but small answers
-// (options, yes/no, dates, files) aren't split and titles stay with what follows.
-const UNSPLIT_TYPES = new Set(["radio", "select", "multiselect", "toggle", "checkbox", "date", "number", "currency", "fileUpload"])
+// Print: each answer (its question, text, options or table) stays on one page.
+// Fields made of several blocks (groups, repeatables, custom layouts) keep each
+// block whole instead, so one big field doesn't leave a page blank.
+const MULTI_BLOCK_TYPES = new Set(["group", "repeatable"])
 
 function BulletField({ field, children }: { field: Field; children: React.ReactNode }) {
-  const unsplit = !isCustomLayout(field) && UNSPLIT_TYPES.has(field.type)
+  const unsplit = !isCustomLayout(field) && !MULTI_BLOCK_TYPES.has(field.type)
   return (
     <div className={`flex gap-3 py-5 ${unsplit ? "break-inside-avoid" : ""}`}>
       <span className="text-slate-300 mt-1 shrink-0 select-none">•</span>

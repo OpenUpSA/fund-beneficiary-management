@@ -10,14 +10,15 @@ function Empty({ text }: { text: string }) {
 function Table({ table }: { table: LayoutTable }) {
   const hasRowLabels = table.rows.some((r) => r.label)
   return (
-    <div className="space-y-1.5">
-      {table.title && <p className="text-sm font-semibold text-slate-700 break-after-avoid">{table.title}</p>}
+    // Print: a table and its title stay on one page
+    <div className="space-y-1.5 break-inside-avoid">
+      {table.title && <p className="text-sm font-semibold text-slate-700">{table.title}</p>}
       {table.description && <p className="text-xs text-slate-400">{table.description}</p>}
       {table.rows.length === 0 ? (
         <Empty text={table.emptyText ?? "Nothing entered"} />
       ) : (
         <div className="border rounded-md overflow-hidden">
-          {/* Print: tables flow across pages, breaking between rows */}
+          {/* Rows never split if a table is too long for one page */}
           <table className="w-full text-sm [&_tr]:break-inside-avoid">
             <thead className="border-b bg-slate-50">
               <tr>
@@ -60,27 +61,39 @@ export function LayoutPreview({ view }: { view: LayoutView }) {
   return (
     <div className="space-y-4">
       {view.headline && <p className="text-sm font-semibold text-slate-700 break-after-avoid">{view.headline}</p>}
-      {view.groups.map((group, gi) => (
-        <div key={gi} className={group.heading ? "border rounded-md p-4 space-y-3" : "space-y-3"}>
-          {group.heading && (
-            <div className="flex items-center gap-2 break-after-avoid">
-              {group.badge !== undefined && (
-                <span className="bg-slate-900 text-white min-w-6 h-5 px-1.5 rounded-full flex items-center justify-center text-xs font-semibold">
-                  {group.badge}
-                </span>
-              )}
-              <p className="text-base font-semibold text-slate-900">{group.heading}</p>
-            </div>
-          )}
-          {group.notes.map((note, ni) => (
-            <div key={ni} className="break-inside-avoid">
+      {view.groups.map((group, gi) => {
+        const heading = group.heading && (
+          <div className="flex items-center gap-2">
+            {group.badge !== undefined && (
+              <span className="bg-slate-900 text-white min-w-6 h-5 px-1.5 rounded-full flex items-center justify-center text-xs font-semibold">
+                {group.badge}
+              </span>
+            )}
+            <p className="text-base font-semibold text-slate-900">{group.heading}</p>
+          </div>
+        )
+        const blocks = [
+          ...group.notes.map((note, ni) => (
+            <div key={`n${ni}`} className="break-inside-avoid">
               <p className="text-sm font-semibold text-slate-700">{note.label}</p>
               <p className="text-sm text-slate-600 whitespace-pre-wrap">{note.text}</p>
             </div>
-          ))}
-          {group.tables.map((table, ti) => <Table key={ti} table={table} />)}
-        </div>
-      ))}
+          )),
+          ...group.tables.map((table, ti) => <Table key={`t${ti}`} table={table} />),
+        ]
+        return (
+          <div key={gi} className={group.heading ? "border rounded-md p-4 space-y-3" : "space-y-3"}>
+            {/* Print: the card heading stays on the same page as its first table or note */}
+            {heading ? (
+              <div className="space-y-3 break-inside-avoid">
+                {heading}
+                {blocks[0]}
+              </div>
+            ) : blocks[0]}
+            {blocks.slice(1)}
+          </div>
+        )
+      })}
     </div>
   )
 }

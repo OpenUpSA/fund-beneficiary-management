@@ -210,7 +210,7 @@ function ItemFields({ subFields }: { subFields: RepeatableSubField[] }) {
         <p key={fi} className="pt-4 pb-1 text-sm font-semibold uppercase tracking-wide text-slate-500 break-after-avoid">{sf.label}</p>
       ) : (
         // Print: small answers aren't split; text answers flow across pages
-        <div key={fi} className={`py-3 ${sf.type === "text" || sf.type === "textarea" ? "" : "break-inside-avoid"}`}>
+        <div key={fi} className="py-3 break-inside-avoid">
           <p className="text-sm text-slate-700 font-semibold mb-1">{sf.label}</p>
           {sf.description && (
             <p className="text-xs text-slate-400 mb-2 leading-relaxed" dangerouslySetInnerHTML={{ __html: sf.description }} />
