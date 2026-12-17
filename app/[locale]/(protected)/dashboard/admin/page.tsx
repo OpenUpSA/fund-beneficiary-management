@@ -5,6 +5,8 @@ import { permissions } from "@/lib/permissions"
 import { BreadcrumbNav } from "@/components/ui/breadcrumb-nav"
 import { fetchLocalDevelopmentAgencies, fetchFormTemplates } from "@/lib/data"
 import { AdminPanel } from "@/components/admin/admin-panel"
+import prisma from "@/db"
+import { ldaExportColumnMeta } from "@/lib/lda-export"
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
@@ -25,9 +27,11 @@ export default async function AdminPage() {
   }
 
   // Fetch LDAs and active form templates
-  const [ldas, formTemplates] = await Promise.all([
+  const [ldas, formTemplates, provinces, formStatuses] = await Promise.all([
     fetchLocalDevelopmentAgencies(),
-    fetchFormTemplates()
+    fetchFormTemplates(),
+    prisma.province.findMany({ select: { code: true, name: true }, orderBy: { name: "asc" } }),
+    prisma.formStatus.findMany({ select: { id: true, label: true }, orderBy: { id: "asc" } }),
   ])
 
   // Filter to only active templates
@@ -45,7 +49,12 @@ export default async function AdminPage() {
         <h1 className="text-xl md:text-2xl font-semibold">Admin Tools</h1>
       </div>
       
-      <AdminPanel ldas={ldas} formTemplates={activeTemplates} />
+      <AdminPanel
+        ldas={ldas}
+        formTemplates={activeTemplates}
+        provinces={provinces}
+        ldaExportColumns={ldaExportColumnMeta({ formStatuses })}
+      />
     </div>
   )
 }
