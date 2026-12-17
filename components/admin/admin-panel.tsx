@@ -16,12 +16,16 @@ import {
   Upload,
   LayoutTemplate,
   FileDown,
-  FolderTree
+  FolderTree,
+  Building2
 } from "lucide-react"
 import { Link } from "@/i18n/routing"
 import { FormTemplateWithRelations, LocalDevelopmentAgencyListItem } from "@/types/models"
 import { CreateFormPanel } from "./create-form-panel"
 import { ExportResponsesPanel } from "./export-responses-panel"
+import { ExportLdasPanel } from "./export-ldas-panel"
+import type { LdaExportColumnMeta } from "@/lib/lda-export"
+import { LDA_TERMINOLOGY } from "@/constants/lda"
 import { CrudPanel, FieldConfig } from "./crud-panel"
 import { ReportsPanel } from "./reports-panel"
 import { CacheManagementPanel } from "./cache-management-panel"
@@ -32,6 +36,8 @@ import { cn } from "@/lib/utils"
 interface AdminPanelProps {
   ldas: LocalDevelopmentAgencyListItem[]
   formTemplates: FormTemplateWithRelations[]
+  provinces: { code: string; name: string }[]
+  ldaExportColumns: LdaExportColumnMeta[]
 }
 
 type AdminTool =
@@ -39,6 +45,7 @@ type AdminTool =
   | 'form-categories'
   | 'assign-form'
   | 'export-responses'
+  | 'export-ldas'
   | 'development-stages'
   | 'focus-areas'
   | 'form-status'
@@ -89,6 +96,13 @@ const toolOptions: ToolOption[] = [
     title: 'Export Responses',
     description: 'Export individual or selected form responses as a spreadsheet',
     icon: FileDown,
+    category: 'bulk',
+  },
+  {
+    id: 'export-ldas',
+    title: `Export ${LDA_TERMINOLOGY.shortNamePlural}`,
+    description: `Download a CSV of chosen ${LDA_TERMINOLOGY.shortNamePlural}, with the columns you pick`,
+    icon: Building2,
     category: 'bulk',
   },
   {
@@ -206,7 +220,7 @@ const crudConfigs: Record<string, { apiEndpoint: string; fields: FieldConfig[]; 
   },
 }
 
-export function AdminPanel({ ldas, formTemplates }: AdminPanelProps) {
+export function AdminPanel({ ldas, formTemplates, provinces, ldaExportColumns }: AdminPanelProps) {
   const [selectedTool, setSelectedTool] = useState<AdminTool>(null)
 
   const renderToolContent = () => {
@@ -216,6 +230,9 @@ export function AdminPanel({ ldas, formTemplates }: AdminPanelProps) {
 
       case 'export-responses':
         return <ExportResponsesPanel formTemplates={formTemplates} onBack={() => setSelectedTool(null)} />
+
+      case 'export-ldas':
+        return <ExportLdasPanel ldas={ldas} provinces={provinces} columns={ldaExportColumns} onBack={() => setSelectedTool(null)} />
       
       case 'report-schedules':
         return <ReportsPanel onBack={() => setSelectedTool(null)} />
