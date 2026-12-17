@@ -4,7 +4,7 @@ import { useEffect, useState } from "react"
 import { DownloadIcon, PrinterIcon } from "lucide-react"
 import { format } from "date-fns"
 import { Form } from "@/types/forms"
-import { buildResponseRows, toCSV } from "@/lib/form-response-export"
+import { buildResponseRows, toCSV, LayoutContext } from "@/lib/form-response-export"
 
 interface PreviewData {
   title: string
@@ -12,10 +12,11 @@ interface PreviewData {
   statusLabel: string
   form: Form
   formData: Record<string, string>
+  context?: LayoutContext
 }
 
 function downloadCSV(data: PreviewData) {
-  const csv = toCSV(buildResponseRows(data.form, data.formData))
+  const csv = toCSV(buildResponseRows(data.form, data.formData, data.context))
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" })
   const url = URL.createObjectURL(blob)
   const a = document.createElement("a")

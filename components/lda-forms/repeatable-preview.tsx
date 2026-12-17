@@ -24,10 +24,16 @@ export interface RepeatableSubField {
   options?: SubFieldOption[]
   /** For radio / select / multiselect: the raw stored string (comma-sep for multi) */
   rawValue?: string
+  /** For a group inside the item: its subfields, already resolved */
+  children?: RepeatableSubField[]
+  /** For a group with showTotal: label of the sum of its subfields */
+  totalLabel?: string
 }
 
 export interface RepeatableItem {
   index: number
+  /** Card heading, e.g. the item's name; defaults to "Item {index}" */
+  title?: string
   subFields: RepeatableSubField[]
 }
 
@@ -139,8 +145,33 @@ function FileUploadAnswer({ raw }: { raw: string }) {
   )
 }
 
+function GroupAnswer({ sf }: { sf: RepeatableSubField }) {
+  const children = sf.children ?? []
+  const total = children.reduce((sum, c) => sum + (parseFloat(c.resolvedValue) || 0), 0)
+  return (
+    <div className="pl-4 border-l-2 border-slate-100 space-y-1">
+      {children.map((c, ci) => (
+        <div key={ci} className="flex items-baseline justify-between gap-4 text-sm max-w-md">
+          <span className="text-slate-600">{c.label}</span>
+          <span className="text-slate-800">{c.resolvedValue || <span className="text-slate-300">–</span>}</span>
+        </div>
+      ))}
+      {sf.totalLabel !== undefined && (
+        <div className="flex items-baseline justify-between gap-4 text-sm max-w-md font-semibold border-t border-slate-100 pt-1">
+          <span className="text-slate-700">{sf.totalLabel || "Total"}</span>
+          <span className="text-slate-800">{total}</span>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function SubFieldAnswer({ sf }: { sf: RepeatableSubField }) {
   const type = sf.type
+
+  if (sf.children) {
+    return <GroupAnswer sf={sf} />
+  }
 
   if (type === "toggle" || type === "checkbox") {
     return <ToggleChip value={sf.resolvedValue} />
@@ -175,8 +206,11 @@ function SubFieldAnswer({ sf }: { sf: RepeatableSubField }) {
 function ItemFields({ subFields }: { subFields: RepeatableSubField[] }) {
   return (
     <div className="divide-y divide-slate-100">
-      {subFields.map((sf, fi) => (
-        <div key={fi} className="py-3">
+      {subFields.map((sf, fi) => sf.type === "info" ? (
+        <p key={fi} className="pt-4 pb-1 text-sm font-semibold uppercase tracking-wide text-slate-500 break-after-avoid">{sf.label}</p>
+      ) : (
+        // Print: small answers aren't split; text answers flow across pages
+        <div key={fi} className="py-3 break-inside-avoid">
           <p className="text-sm text-slate-700 font-semibold mb-1">{sf.label}</p>
           {sf.description && (
             <p className="text-xs text-slate-400 mb-2 leading-relaxed" dangerouslySetInnerHTML={{ __html: sf.description }} />
@@ -209,7 +243,7 @@ export function RepeatablePreview({ items }: { items: RepeatableItem[] }) {
               className={`px-4 border-none ${ii < items.length - 1 ? "border-b border-slate-200" : ""}`}
             >
               <AccordionTrigger className="text-sm font-semibold text-slate-600 py-3 hover:no-underline border-b border-slate-100 data-[state=closed]:border-transparent">
-                Item {item.index}
+                {item.title || `Item ${item.index}`}
               </AccordionTrigger>
               <AccordionContent className="pb-2">
                 <ItemFields subFields={item.subFields} />
@@ -223,8 +257,8 @@ export function RepeatablePreview({ items }: { items: RepeatableItem[] }) {
       <div className="hidden print:block space-y-3">
         {items.map((item) => (
           <div key={item.index} className="border rounded-md p-4">
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">
-              Item {item.index}
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3 break-after-avoid">
+              {item.title || `Item ${item.index}`}
             </p>
             <ItemFields subFields={item.subFields} />
           </div>

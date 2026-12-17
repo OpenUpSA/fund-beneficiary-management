@@ -45,6 +45,7 @@ async function list(categories: string[], forms: Array<{ id: number; category: s
   }
   dependencies["@/lib/form-period-dates"] = loadModule("lib/form-period-dates.ts", {})
   dependencies["@/lib/fris-category"] = loadModule("lib/fris-category.ts", dependencies)
+  dependencies["@/lib/quarter-forms"] = loadModule("lib/quarter-forms.ts", dependencies)
   const route = loadModule("app/api/lda/[lda_id]/quarter-forms/route.ts", dependencies)
   const get = route.GET as (req: { url: string }, context: { params: { lda_id: string } }) => Promise<Response>
   const response = await get(

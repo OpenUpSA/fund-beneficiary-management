@@ -19,7 +19,7 @@ export function StatCard({ title, value, icon: Icon, format = "number", detail }
     : typeof value === "number" ? value.toLocaleString("en-ZA") : value
 
   return (
-    <Card className="bg-white">
+    <Card className="bg-white break-inside-avoid print:shadow-none">
       <CardContent className="p-4">
         <div className="flex items-start justify-between">
           <p className="text-sm text-muted-foreground">{title}</p>

@@ -10,7 +10,9 @@ import Image from "next/image"
 import { notFound } from "next/navigation"
 import { FileIcon } from "lucide-react"
 import * as LucideIcons from "lucide-react"
-import db from "@/db"
+import { layoutView, isCustomLayout, LayoutContext } from "@/lib/custom-layout-data"
+import { buildLayoutContext } from "@/lib/layout-context"
+import { LayoutPreview } from "@/components/lda-forms/layout-preview"
 import { getServerSession } from "next-auth"
 import { NEXT_AUTH_OPTIONS } from "@/lib/auth"
 import { permissions } from "@/lib/permissions"
@@ -27,7 +29,7 @@ export async function generateMetadata({ params }: Props) {
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-interface FocusArea { id: number; label: string; icon: string }
+interface FocusArea { id: number; label: string; icon?: string }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -104,17 +106,38 @@ function shouldShowField(field: Field, formData: Record<string, string>): boolea
 // For repeatable sub-fields the controlling field name is namespaced per-item.
 function shouldShowSubField(
   tmpl: Field,
-  parentName: string,
+  parent: Field,
   idx: number,
   formData: Record<string, string>,
 ): boolean {
   if (tmpl.show === false) return false
   if (!tmpl.show_if) return true
   const { field: condField, value: condValue, show_by_default } = tmpl.show_if
-  const namespacedField = `${parentName}_${condField}_${idx}`
-  const actual = formData[namespacedField]
+  const actual = formData[`${parent.name}_${condField}_${idx}`]
+  // Conditions on a hidden marker (challenge_type / partnership_type) only
+  // decide what is editable: items carried over from the last report are
+  // "existing" and show their earlier answers read-only, so show any answer.
+  const marker = parent.template?.find((t) => t.name === condField)
+  if (marker?.show === false && actual !== condValue) {
+    return (formData[`${parent.name}_${tmpl.name}_${idx}`] ?? "") !== ""
+  }
   if (actual === undefined || actual === "") return show_by_default === true
   return actual === condValue
+}
+
+// Card heading for a repeatable item: its name or title (and date), as the form shows it
+function repeatableItemTitle(field: Field, idx: number, formData: Record<string, string>): string {
+  const cardLabel = typeof field.config?.cardLabel === "string" ? field.config.cardLabel : "Item"
+  const valueOf = (pattern: RegExp) => {
+    const tmpl = field.template?.find((t) => pattern.test(t.name) && t.type !== "date")
+    return tmpl ? (formData[`${field.name}_${tmpl.name}_${idx}`] ?? "").trim() : ""
+  }
+  const name = valueOf(/(^|_)name$/) || valueOf(/(^|_)title$/)
+  const dateTmpl = field.template?.find((t) => t.type === "date")
+  const date = dateTmpl ? formatDateValue(formData[`${field.name}_${dateTmpl.name}_${idx}`] ?? "") : ""
+  if (!name) return `${cardLabel} ${idx}`
+  const short = name.length > 90 ? `${name.slice(0, 87)}…` : name
+  return date ? `${short} (${date})` : short
 }
 
 function getFieldOptions(field: Field, focusAreas: FocusArea[]): SubFieldOption[] | undefined {
@@ -298,8 +321,9 @@ function FieldAnswer({ field, formData, focusAreas }: { field: Field; formData: 
 
 // ─── Layout wrappers ──────────────────────────────────────────────────────────
 
-function FieldTypeTag({ type }: { type: string }) {
-  const label = FIELD_TYPE_LABELS[type]
+function FieldTypeTag({ field }: { field: Field }) {
+  if (isCustomLayout(field)) return null
+  const label = FIELD_TYPE_LABELS[field.type]
   if (!label) return null
   return (
     <span className="inline-block text-[11px] font-medium text-slate-400 bg-slate-100 rounded px-1.5 py-0.5 ml-2 align-middle">
@@ -308,19 +332,25 @@ function FieldTypeTag({ type }: { type: string }) {
   )
 }
 
+// Print: each answer (its question, text, options or table) stays on one page.
+// Fields made of several blocks (groups, repeatables, custom layouts) keep each
+// block whole instead, so one big field doesn't leave a page blank.
+const MULTI_BLOCK_TYPES = new Set(["group", "repeatable"])
+
 function BulletField({ field, children }: { field: Field; children: React.ReactNode }) {
+  const unsplit = !isCustomLayout(field) && !MULTI_BLOCK_TYPES.has(field.type)
   return (
-    <div className="flex gap-3 py-5">
+    <div className={`flex gap-3 py-5 ${unsplit ? "break-inside-avoid" : ""}`}>
       <span className="text-slate-300 mt-1 shrink-0 select-none">•</span>
       <div className="flex-1 min-w-0">
         {field.label && (
-          <p className="text-base text-slate-800 font-semibold leading-snug mb-1">
+          <p className="text-base text-slate-800 font-semibold leading-snug mb-1 break-after-avoid">
             {field.label}
-            <FieldTypeTag type={field.type} />
+            <FieldTypeTag field={field} />
           </p>
         )}
         {field.description && (
-          <p className="text-sm text-slate-500 mb-3 leading-relaxed" dangerouslySetInnerHTML={{ __html: field.description }} />
+          <p className="text-sm text-slate-500 mb-3 leading-relaxed break-after-avoid" dangerouslySetInnerHTML={{ __html: field.description }} />
         )}
         <div>{children}</div>
       </div>
@@ -338,8 +368,30 @@ function InfoBlock({ field }: { field: Field }) {
 
 // ─── Repeatable sub-field resolution ─────────────────────────────────────────
 
-function resolveSubField(tmpl: Field, rawVal: string, focusAreas: FocusArea[]): RepeatableSubField {
+function resolveSubField(
+  tmpl: Field,
+  key: string,
+  formData: Record<string, string>,
+  focusAreas: FocusArea[],
+): RepeatableSubField {
+  const rawVal = formData[key] ?? ""
   const base = { label: tmpl.label, description: tmpl.description, type: tmpl.type }
+
+  if (tmpl.type === "info") {
+    return { ...base, label: tmpl.label || tmpl.description || "", description: undefined, resolvedValue: "" }
+  }
+
+  // A group inside a repeatable saves each subfield as {parent}_{group}_{idx}_{sub}
+  if (tmpl.type === "group" && tmpl.fields?.length) {
+    return {
+      ...base,
+      resolvedValue: "",
+      children: tmpl.fields.map((sub) => resolveSubField(sub, `${key}_${sub.name}`, formData, focusAreas)),
+      totalLabel: tmpl.config?.showTotal
+        ? (typeof tmpl.config.totalLabel === "string" ? tmpl.config.totalLabel : "Total")
+        : undefined,
+    }
+  }
 
   if (tmpl.type === "toggle" || tmpl.type === "checkbox") {
     return { ...base, resolvedValue: rawVal === "true" ? "Yes" : rawVal === "false" ? "No" : "" }
@@ -368,12 +420,27 @@ function resolveSubField(tmpl: Field, rawVal: string, focusAreas: FocusArea[]): 
 
 // ─── Section renderer ─────────────────────────────────────────────────────────
 
-function SectionContent({ section, formData, focusAreas }: { section: Section; formData: Record<string, string>; focusAreas: FocusArea[] }) {
+function SectionContent({ section, formData, focusAreas, layoutContext }: {
+  section: Section
+  formData: Record<string, string>
+  focusAreas: FocusArea[]
+  layoutContext: LayoutContext
+}) {
   return (
     <div className="divide-y divide-slate-100">
       {section.fields.map((field, fi) => {
         // Respect show_if visibility for all top-level fields
         if (!shouldShowField(field, formData)) return null
+
+        // Custom layouts save their answers under keys of their own
+        const view = layoutView(field, formData, layoutContext)
+        if (view) {
+          return (
+            <BulletField key={fi} field={field}>
+              <LayoutPreview view={view} />
+            </BulletField>
+          )
+        }
 
         if (field.type === "info") {
           return <InfoBlock key={fi} field={field} />
@@ -395,7 +462,7 @@ function SectionContent({ section, formData, focusAreas }: { section: Section; f
                   const subKey = `${field.name}_${sub.name}`
                   if (!shouldShowField({ ...sub, name: subKey }, formData)) return null
                   return (
-                    <div key={si}>
+                    <div key={si} className="break-inside-avoid">
                       <p className="text-sm text-slate-700 font-semibold">{sub.label}</p>
                       {sub.description && <p className="text-xs text-slate-400 mt-0.5 mb-1" dangerouslySetInnerHTML={{ __html: sub.description }} />}
                       <div className="pl-4 mt-1">
@@ -416,13 +483,10 @@ function SectionContent({ section, formData, focusAreas }: { section: Section; f
 
           const items: RepeatableItem[] = indices.map((idx) => ({
             index: idx,
+            title: repeatableItemTitle(field, idx, formData),
             subFields: (field.template ?? [])
-              .filter((tmpl) => shouldShowSubField(tmpl, field.name, idx, formData))
-              .map((tmpl) => {
-                const key = `${field.name}_${tmpl.name}_${idx}`
-                const rawVal = formData[key] ?? ""
-                return resolveSubField(tmpl, rawVal, focusAreas)
-              }),
+              .filter((tmpl) => shouldShowSubField(tmpl, field, idx, formData))
+              .map((tmpl) => resolveSubField(tmpl, `${field.name}_${tmpl.name}_${idx}`, formData, focusAreas)),
           }))
 
           return (
@@ -462,11 +526,10 @@ export default async function FormPreviewPage({ params }: Props) {
   const ldaId = ldaForm.localDevelopmentAgencyId
   if (!permissions.canViewLDA(session.user, ldaId)) notFound()
 
-  const [focusAreas] = await Promise.all([
-    db.focusArea.findMany({ orderBy: { label: "asc" } }),
-  ])
-
   const form = ldaForm.formTemplate.form as unknown as Form | null
+  // Focus area labels and the activities a narrative report lists
+  const layoutContext = await buildLayoutContext(session.user, form, ldaForm)
+  const focusAreas: FocusArea[] = layoutContext.focusAreas ?? []
   const formData = (ldaForm.formData as Record<string, string>) ?? {}
   const logoPath = process.env.NEXT_PUBLIC_LOGO_PATH || "/images/soarlogo.svg"
 
@@ -486,6 +549,7 @@ export default async function FormPreviewPage({ params }: Props) {
     statusLabel: ldaForm.formStatus.label,
     form: form!,
     formData,
+    context: layoutContext,
   }
 
   const metaItems = [
@@ -555,19 +619,19 @@ export default async function FormPreviewPage({ params }: Props) {
             }
             return (
               <div key={si} className="mb-8">
-                <div className="flex items-center gap-3 mb-5">
+                <div className="flex items-center gap-3 mb-5 break-after-avoid">
                   <h2 className="text-base font-bold text-slate-700 shrink-0">
                     {si + 1}.&nbsp;&nbsp;{section.title.toUpperCase()}
                   </h2>
                   <div className="flex-1 border-t border-slate-200" />
                 </div>
                 {section.description && (
-                  <p className="text-sm text-slate-500 mb-4 leading-relaxed" dangerouslySetInnerHTML={{ __html: section.description }} />
+                  <p className="text-sm text-slate-500 mb-4 leading-relaxed break-after-avoid" dangerouslySetInnerHTML={{ __html: section.description }} />
                 )}
                 {section.notice && (
-                  <p className="text-sm text-slate-500 italic mb-4 leading-relaxed">{section.notice}</p>
+                  <p className="text-sm text-slate-500 italic mb-4 leading-relaxed break-after-avoid">{section.notice}</p>
                 )}
-                <SectionContent section={section} formData={formData} focusAreas={focusAreas} />
+                <SectionContent section={section} formData={formData} focusAreas={focusAreas} layoutContext={layoutContext} />
               </div>
             )
           }) : (

@@ -27,6 +27,6 @@ export const FundLink = ({ id, name }: { id: number; name: string }) => (
 )
 
 export const Grid = ({ children, cols = 3 }: { children: ReactNode; cols?: 2 | 3 | 4 }) => (
-  <div className={`grid grid-cols-1 gap-4 items-start ${cols === 4 ? "md:grid-cols-2 xl:grid-cols-4" : cols === 2 ? "md:grid-cols-2" : "md:grid-cols-3"}`}>{children}</div>
+  <div className={`grid grid-cols-1 gap-4 items-start ${cols === 4 ? "md:grid-cols-2 xl:grid-cols-4 print:grid-cols-4" : cols === 2 ? "md:grid-cols-2 print:grid-cols-2" : "md:grid-cols-3 print:grid-cols-3"}`}>{children}</div>
 )
 export const Note = ({ children }: { children: ReactNode }) => <p className="text-xs text-muted-foreground">{children}</p>
