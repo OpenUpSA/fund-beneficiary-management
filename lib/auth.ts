@@ -37,6 +37,20 @@ export const NEXT_AUTH_OPTIONS: AuthOptions = {
         token.avatar = data.session.updatedUser.avatar ?? token.avatar
       }
 
+      // Reload the user's LDAs, e.g. after a programme officer adds an LDA they now look after
+      if (trigger === "update" && data?.session?.refreshLdaIds && token.id) {
+        const fresh = await prisma.user.findUnique({
+          where: { id: Number(token.id) },
+          select: { localDevelopmentAgencies: { select: { id: true } }, ldaMembership: { select: { localDevelopmentAgencyId: true } } },
+        })
+        if (fresh) {
+          token.ldaIds = [...new Set([
+            ...fresh.localDevelopmentAgencies.map((lda) => lda.id),
+            ...(fresh.ldaMembership ? [fresh.ldaMembership.localDevelopmentAgencyId] : []),
+          ])]
+        }
+      }
+
       return token
     },
     async session(data) {

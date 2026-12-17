@@ -15,6 +15,7 @@ import { FocusArea, DevelopmentStage } from '@prisma/client'
 import { UserWithLDAsBasic } from '@/types/models'
 import { LocalDevelopmentAgencyFull, Province } from '@/types/models'
 import { usePermissions } from '@/hooks/use-permissions'
+import { useSession } from "next-auth/react"
 
 import {
   Dialog,
@@ -25,7 +26,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { PlusIcon, SettingsIcon } from "lucide-react"
-import { useState, useCallback } from "react"
+import { useState, useCallback, useEffect } from "react"
 import { LDA_TERMINOLOGY } from "@/constants/lda"
 
 
@@ -55,7 +56,8 @@ export function FormDialog({ lda, focusAreas, developmentStages, programmeOffice
   const [open, setOpen] = useState(false);
   const [logoChange, setLogoChange] = useState<LogoChange>({});
 
-  const { canCreateLDA, canManageLDA, isSuperUser } = usePermissions()
+  const { canCreateLDA, canManageLDA, isSuperUser, isProgrammeOfficer, currentUser } = usePermissions()
+  const { update: updateSession } = useSession()
   
   const [operationsData, setOperationsData] = useState(
     {
@@ -177,7 +179,8 @@ export function FormDialog({ lda, focusAreas, developmentStages, programmeOffice
       registrationDate: lda?.registrationDate ? new Date(lda.registrationDate) : undefined,
       focusAreas: lda?.focusAreas?.map(fa => fa.id) ?? [],
       developmentStageId: lda?.developmentStageId?.toString() ?? undefined,
-      programmeOfficerId: lda?.programmeOfficerId?.toString() ?? undefined,
+      // A programme officer adding an LDA looks after it unless they pick someone else
+      programmeOfficerId: lda ? lda.programmeOfficerId?.toString() ?? undefined : isProgrammeOfficer() && currentUser ? String(currentUser.id) : undefined,
       organisationStatus: lda?.organisationStatus ?? 'active',
       contactNumber: lda?.organisationDetail?.contactNumber ?? '',
       email: lda?.organisationDetail?.email ?? '',
@@ -206,6 +209,12 @@ export function FormDialog({ lda, focusAreas, developmentStages, programmeOffice
       mapAddress: lda?.organisationDetail?.mapAddress ?? '',
     },
   })
+
+  // The session may load after the form: fill in the programme officer once it does
+  const poId = !lda && isProgrammeOfficer() && currentUser ? String(currentUser.id) : undefined
+  useEffect(() => {
+    if (poId && !form.getValues("programmeOfficerId")) form.setValue("programmeOfficerId", poId)
+  }, [poId, form])
 
   async function onSubmit(data: FormValues) {
     let toastId;
@@ -251,6 +260,8 @@ export function FormDialog({ lda, focusAreas, developmentStages, programmeOffice
 
         toast.dismiss(toastId)
         toast.success(LDA_TERMINOLOGY.createdSuccess)
+        // A PO's LDA list is kept in their session: reload it so they can edit the LDA they look after
+        if (isProgrammeOfficer()) await updateSession({ refreshLdaIds: true }).catch(() => undefined)
         await callback()
       }
       setLogoChange({})
@@ -271,7 +282,7 @@ export function FormDialog({ lda, focusAreas, developmentStages, programmeOffice
 
   // Permission checks
   if (!lda && !canCreateLDA()) {
-    // Hide Add LDA button if user can't create LDAs (only SuperUsers can create)
+    // Hide Add LDA button if user can't create LDAs (SuperUsers, Admins and Programme Officers can)
     return null
   }
 

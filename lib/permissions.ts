@@ -76,12 +76,13 @@ export const permissions = {
 
   canCreateLDA: (user: User | null): boolean => {
     if (!user) return false
-    return permissions.isSuperUser(user) // Only SuperUsers can create/delete LDAs
+    // SuperUsers, Admins and Programme Officers can add LDAs; only SuperUsers can delete them
+    return permissions.isSuperUser(user) || permissions.isAdmin(user) || permissions.isProgrammeOfficer(user)
   },
 
   canDeleteLDA: (user: User | null): boolean => {
     if (!user) return false
-    return permissions.isSuperUser(user) // Only SuperUsers can create/delete LDAs
+    return permissions.isSuperUser(user) // Only SuperUsers can delete LDAs
   },
 
   // User Management permissions
