@@ -13,6 +13,8 @@ export interface Column<T> {
   render?: (row: T) => ReactNode
   /** Numbers: drawn in even-width digits so columns line up. */
   align?: "right"
+  /** How the export formats a number from `value`: rand, or a percentage given as 0–100. */
+  format?: "currency" | "percent"
 }
 
 const display = (v: unknown) =>
@@ -65,12 +67,13 @@ export function DataTable<T>({ title, columns, rows, rowKey, empty = "No records
 
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE))
   const current = Math.min(page, pages)
-  const shown = sorted.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE)
   const first = (current - 1) * PAGE_SIZE + 1
+  const shownCount = Math.min(PAGE_SIZE, rows.length - first + 1)
+  const onPage = (i: number) => i >= first - 1 && i < first - 1 + PAGE_SIZE
 
   return (
-    <Card className="bg-white">
-      <CardHeader className="pb-3">
+    <Card className="bg-white print:shadow-none">
+      <CardHeader className="pb-3 break-after-avoid">
         <CardTitle className="text-base font-semibold tracking-tight">{title}</CardTitle>
       </CardHeader>
       <CardContent className="pt-0">
@@ -94,7 +97,7 @@ export function DataTable<T>({ title, columns, rows, rowKey, empty = "No records
                             onClick={() => setSort((s) => ({ key: c.key, dir: s?.key === c.key ? (s.dir === 1 ? -1 : 1) : 1 }))}
                           >
                             {c.label}
-                            <Icon className="h-3 w-3" aria-hidden="true" />
+                            <Icon className="h-3 w-3 print:hidden" aria-hidden="true" />
                           </button>
                         </th>
                       )
@@ -102,8 +105,9 @@ export function DataTable<T>({ title, columns, rows, rowKey, empty = "No records
                   </tr>
                 </thead>
                 <tbody>
-                  {shown.map((row) => (
-                    <tr key={rowKey(row)} className="border-b border-slate-100 last:border-0 hover:bg-slate-50/60">
+                  {/* Every row is rendered so a printout has them all; the screen shows one page */}
+                  {sorted.map((row, i) => (
+                    <tr key={rowKey(row)} className={cn("border-b border-slate-100 last:border-0 hover:bg-slate-50/60 break-inside-avoid", !onPage(i) && "hidden print:table-row")}>
                       {columns.map((c) => (
                         <td key={c.key} className={cn("px-3 py-3 align-top text-slate-900", c.align === "right" && "tabular-nums")}>
                           {c.render ? c.render(row) : display(c.value(row))}
@@ -115,8 +119,8 @@ export function DataTable<T>({ title, columns, rows, rowKey, empty = "No records
               </table>
             </div>
             {pages > 1 && (
-              <nav className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-500" aria-label={`${title} pages`}>
-                <span>Showing {first}–{first + shown.length - 1} of {rows.length}</span>
+              <nav className="mt-3 print:hidden flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-500" aria-label={`${title} pages`}>
+                <span>Showing {first}–{first + shownCount - 1} of {rows.length}</span>
                 <div className="flex items-center gap-1">
                   <button type="button" className="grid h-7 w-7 place-items-center rounded-md border border-slate-200 hover:bg-slate-50 disabled:opacity-40"
                     onClick={() => setPage(current - 1)} disabled={current === 1} aria-label="Previous page">
